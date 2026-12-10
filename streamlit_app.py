@@ -9,7 +9,7 @@ import time
 
 import streamlit as st
 
-st.set_page_config(page_title="Drone Security Analyst", page_icon=":material/radar:", layout="wide",
+st.set_page_config(page_title="Drone Security Analyst", page_icon="🛰️", layout="wide",
                    initial_sidebar_state="expanded")
 
 from dashboard import ui, views  # noqa: E402
@@ -97,7 +97,7 @@ if "_mode_next" in ss:  # pages ask for a mode switch through this flag (the rad
 # ---- sidebar ----
 with st.sidebar:
     st.markdown('<div class="brand">Property watch · docked drone</div>'
-                '<div class="brand-name">Drone Security Analyst</div>', unsafe_allow_html=True)
+                '<div class="brand-name"><span class="logo">🛰️</span>Drone Security Analyst</div>', unsafe_allow_html=True)
     st.caption("Fixed camera. Alerts are raised on observed behaviour.")
     def _on_mode():  # NOTE: land on the new source's main page (demo hides the upload page from the top bar)
         ss["goto_overview"] = ss["mode"] == "Demo replay"

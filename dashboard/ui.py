@@ -28,6 +28,7 @@ header [data-testid="stTopNavLink"][aria-current="page"] span, header a[aria-cur
 
 .brand {font-family:{MONO}; font-size:.72rem; letter-spacing:.14em; color:#59636E; text-transform:uppercase;}
 .brand-name {font-size:1.05rem; font-weight:600; color:#1F2328; margin:.1rem 0 .2rem 0;}
+.brand-name .logo {font-size:1.35rem; margin-right:.45rem; vertical-align:-.12rem;}
 .kicker {font-family:{MONO}; font-size:.7rem; letter-spacing:.14em; color:#59636E; text-transform:uppercase;
          margin-bottom:.1rem;}
 .ptitle {font-size:1.55rem; font-weight:600; color:#1F2328; margin:0 0 .5rem 0; line-height:1.25;}

@@ -445,7 +445,7 @@ def analyst():
         if ex[k % 4].button(q, key=f"ex{k}", width="stretch"):
             clicked = q
     for m in hist:
-        with st.chat_message(m["role"], avatar=":material/person:" if m["role"] == "user" else ":material/radar:"):
+        with st.chat_message(m["role"], avatar=":material/person:" if m["role"] == "user" else "🛰️"):
             st.markdown(_clean(m["content"]) if m["role"] == "assistant" else m["content"])
             if m.get("evidence"):
                 ui.evidence_strip(rd, m["evidence"], key=f"ch{id(m)}", n=3)
