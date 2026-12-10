@@ -170,7 +170,10 @@ def _summary_block(rd, c, key):
     gen = cols[0].button("Generate summary" if not s else "Regenerate", key=f"gen_{key}")
     cols[2].markdown(f'<div class="muted" style="padding-top:.5rem">Provider: {html.escape(an.provider)}</div>',
                      unsafe_allow_html=True)
-    if gen or not s:
+    # NOTE: a summary cached by the offline analyst is replaced once an API key is configured; a failed LLM attempt
+    # is cached with llm_error, so it is not retried on every rerun (use Regenerate)
+    stale = bool(s) and bool(an.key) and not s.get("provider", "").startswith("gemini") and not s.get("llm_error")
+    if gen or not s or stale:
         with st.spinner("Summarising from the run's events, alerts and up to 3 evidence keyframes…"):
             s = an.summary(refresh=bool(gen))
     st.markdown(s["text"])
