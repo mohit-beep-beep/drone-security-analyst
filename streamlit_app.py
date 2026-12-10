@@ -33,8 +33,13 @@ if os.path.exists(".env"):
 
 
 @st.cache_resource
+def _app_config(path, mtime):  # NOTE: mtime in the key: a redeploy reloads code in the same process, and a cache
+    return load_app_config(path)  # keyed only on the function would keep serving the old app.yaml
+
+
 def app_config():
-    return load_app_config()
+    path = os.environ.get("DSA_APP_CONFIG") or abspath("config/app.yaml")
+    return _app_config(path, os.path.getmtime(path))
 
 
 @st.cache_resource
