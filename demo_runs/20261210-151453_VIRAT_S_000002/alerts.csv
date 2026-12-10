@@ -1,0 +1,13 @@
+alert_id,sim_time,video_ts,rule_id,severity,track_id,message,evidence_frames,status,region,track_ids,last_time,last_video_ts,n_updates
+1,23:57:03,3.003,B02,high,4,"Person #4 present after hours, centre; same episode also tracks #10, #32","[6, 11, 16, 22, 104]",open,centre,"[4, 10, 32]",23:57:28,28.628600000000002,2
+2,23:57:33,33.6336,B02,high,60,"Person #60 present after hours, left; same episode also tracks #61, #64, #66, #68, #75, #97, #142, #152","[159, 164, 169, 178, 199, 249]",open,left,"[60, 61, 64, 66, 68, 75, 97, 142, 152]",23:58:58,118.9188,8
+3,23:58:02,62.062,T02,medium,,Drone link degraded (signal 33%),[311],open,,[],23:58:02,62.062,0
+4,23:58:28,88.4884,B02,high,81,"Person #81 present after hours, top-right; same episode also tracks #84, #185","[433, 438, 443, 449, 591]",open,top-right,"[81, 84, 185]",23:59:17,137.5374,2
+5,23:58:31,91.69160000000001,B01,medium,60,"Person #60 stationary for 60s, left","[159, 309, 459]",open,left,[60],23:58:54,114.51440000000001,0
+6,23:58:34,94.2942,B02,high,95,"Person #95 present after hours, centre; same episode also tracks #100, #111, #162, #179, #210, #224, #234, #278","[462, 467, 472, 477, 495, 571]",open,centre,"[95, 100, 111, 162, 179, 210, 224, 234, 278]",23:59:47,167.3672,8
+7,23:58:48,108.7086,B02,high,139,"Person #139 present after hours, top; same episode also tracks #154","[528, 536, 544, 562]",open,top,"[139, 154]",23:59:32,152.3522,1
+8,23:58:56,116.31620000000001,B02,high,172,"Person #172 present after hours, bottom-left; same episode also tracks #282, #304, #302, #305, #308, #311, #319, #322, #323, #330","[571, 577, 582, 741, 762, 763]",open,bottom-left,"[172, 282, 304, 302, 305, 308, 311, 319, 322, 323, 330]",00:02:02,302.7024,10
+9,23:58:57,117.9178,B02,high,184,"Person #184 present after hours, bottom; same episode also tracks #189, #269, #291","[580, 585, 590, 597, 729, 746]",open,bottom,"[184, 189, 269, 291]",00:02:02,302.7024,3
+10,23:59:04,124.3242,B03,medium,71,"Person(s) within reach of stationary Car #71 (black) continuously for 30s (now: #139, #179), centre","[472, 547, 622]",open,centre,[71],23:59:34,154.55440000000002,0
+11,00:00:02,182.3822,B01,medium,269,"Person #269 stationary for 60s, bottom; same episode also tracks #291","[719, 817, 912, 1269]",open,bottom,"[269, 291]",00:02:02,302.7024,1
+12,00:00:30,210.4102,B01,medium,304,"Person #304 stationary for 60s, bottom-left; same episode also tracks #319, #322, #323","[752, 902, 1052, 1139, 1202, 1231]",open,bottom-left,"[304, 319, 322, 323]",00:02:02,302.7024,3

@@ -1,0 +1,26 @@
+source,rule,region,start_s,end_s,actors
+human activity labels,B01,left,91.49,107.64,3
+human activity labels,B01,bottom,183.82,302.77,2 3
+human activity labels,B01,bottom-left,210.31,302.77,4 7 8
+oracle rules on GT tracks,B02,centre,2.0,302.7,2 3 4 6
+oracle rules on GT tracks,B02,top-right,81.88,302.7,7 8 9
+oracle rules on GT tracks,B01,left,91.49,108.51,3
+oracle rules on GT tracks,B03,centre,116.92,154.35,5
+oracle rules on GT tracks,B01,bottom,182.18,302.7,2 3
+oracle rules on GT tracks,B01,bottom-left,210.21,302.7,4 7 8
+GT object,person,Person,0.0,302.8,2
+GT object,person,Person,0.0,302.8,3
+GT object,person,Person,0.0,302.8,4
+GT object,vehicle,Vehicle,68.7,180.85,5
+GT object,person,Person,84.88,148.55,6
+GT object,person,Person,79.88,302.8,7
+GT object,person,Person,79.88,302.8,8
+GT object,person,Person,113.65,163.73,9
+GT object,ignore,Push_Pulled_Object,142.81,162.46,12
+GT object,ignore,Prop,135.2,136.17,13
+GT object,ignore,Push_Pulled_Object,113.18,139.57,14
+GT object,ignore,Other,0.0,302.77,5000
+GT object,ignore,Other,0.0,302.77,5001
+GT object,ignore,Other,0.0,302.77,5002
+GT object,ignore,Other,0.0,302.77,5003
+GT object,ignore,Other,0.0,302.77,5005

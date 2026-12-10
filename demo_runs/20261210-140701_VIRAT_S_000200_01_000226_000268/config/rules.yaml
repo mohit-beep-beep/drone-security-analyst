@@ -1,0 +1,10 @@
+# episode: one alert per (rule, region); later matching tracks update it; closes after cooldown_s with no match.
+# Track age gating for every rule is global: settings.yaml min_track_age_s.
+B01: {name: Loitering, severity: medium, loiter_s: 60, episode: {key: region, cooldown_s: 60, max_evidence: 6}}
+B02: {name: After-hours presence, severity: high, night_start: "22:00", night_end: "05:00", episode: {key: region, cooldown_s: 60, max_evidence: 6}}
+B03: {name: Lingering near vehicle, severity: medium, near_px_frac: 1.0, near_s: 30, episode: {key: region, cooldown_s: 60, max_evidence: 6}}
+B04: {name: Vehicle long stop / repeat visit, severity: medium, vehicle_stop_s: 120, return_window_s: 300}
+B05: {name: Sudden fast movement, severity: medium, run_speed_frac: 2.0, run_s: 1.0, speed_window_s: 0.6, min_age_s: 1.0}
+B06: {name: Camera obstruction / tamper, severity: high, obstruct_drop: 0.5, obstruct_s: 3.0, median_window_s: 30, min_baseline_s: 5}
+T01: {name: Drone low battery, severity: high, battery_min: 20}
+T02: {name: Link degraded, severity: medium, signal_min: 40}

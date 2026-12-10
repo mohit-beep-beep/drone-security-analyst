@@ -1,0 +1,145 @@
+{
+  "run_id": "20261210-140701_VIRAT_S_000200_01_000226_000268",
+  "status": "completed",
+  "started_at": "2026-12-10T14:07:02",
+  "finished_at": "2026-12-10T14:07:12",
+  "argv": [
+    "--video",
+    "data/videos/VIRAT_S_000200_01_000226_000268.mp4",
+    "--quiet"
+  ],
+  "max_seconds": null,
+  "video": {
+    "path": "data/videos/VIRAT_S_000200_01_000226_000268.mp4",
+    "name": "VIRAT_S_000200_01_000226_000268.mp4",
+    "exists": true,
+    "size_bytes": 43659360,
+    "modified": "2026-12-10T00:55:33",
+    "fps": 30.0,
+    "frames": 1259,
+    "width": 1280,
+    "height": 720,
+    "duration_s": 41.97
+  },
+  "annotations": {
+    "available": false,
+    "files": []
+  },
+  "model": {
+    "weights": "yolo11n.pt",
+    "imgsz": 640,
+    "conf": 0.3,
+    "classes": {
+      "0": "person",
+      "1": "bicycle",
+      "2": "car",
+      "3": "motorcycle",
+      "5": "bus",
+      "7": "truck"
+    },
+    "tracker": "config/tracker.yaml",
+    "track_fps": 5,
+    "index_fps": 5,
+    "ultralytics": "8.4.231"
+  },
+  "config_files": {
+    "settings": {
+      "source": "config/settings.yaml",
+      "copy": "config/settings.yaml"
+    },
+    "rules": {
+      "source": "config/rules.yaml",
+      "copy": "config/rules.yaml"
+    },
+    "tracker": {
+      "source": "config/tracker.yaml",
+      "copy": "config/tracker.yaml"
+    }
+  },
+  "settings": {
+    "video_path": "data/videos/VIRAT_S_000002.mp4",
+    "track_fps": 5,
+    "index_fps": 5,
+    "sim_start_time": "23:57:00",
+    "model": "yolo11n.pt",
+    "conf": 0.3,
+    "imgsz": 640,
+    "tracker": "config/tracker.yaml",
+    "classes": {
+      "0": "person",
+      "1": "bicycle",
+      "2": "car",
+      "3": "motorcycle",
+      "5": "bus",
+      "7": "truck"
+    },
+    "runs_root": "data/runs",
+    "annotations_dir": "data/annotations",
+    "thumb_every_n": 25,
+    "thumb_width": 480,
+    "lost_after_s": 6.0,
+    "confirm_hits": 5,
+    "min_track_age_s": 2.0,
+    "window_s": 3.0,
+    "stationary_frac": 0.25,
+    "move_hysteresis": 1.5,
+    "min_stationary_span": 0.8,
+    "thumb_cache_frames": 1500,
+    "telemetry": {
+      "battery_start": 100.0,
+      "drain_per_min": 1.0,
+      "signal_base": 90.0,
+      "dip_prob": 0.005,
+      "seed": 0
+    },
+    "groups": {
+      "min_size": 2,
+      "dist_frac": 1.5,
+      "min_s": 5.0,
+      "gap_s": 6.0,
+      "fresh_s": 1.0,
+      "match_frac": 2.0
+    },
+    "stitching": {
+      "enabled": true,
+      "max_gap_s": 8.0,
+      "max_overlap_s": 0.5,
+      "base_dist_frac": 1.0,
+      "speed_frac": 1.0,
+      "max_size_ratio": 1.6,
+      "min_color_sim": 0.2,
+      "w_size": 0.5,
+      "w_color": 0.5,
+      "w_time": 0.3,
+      "max_cost": 1.5,
+      "edge_frames": 3
+    }
+  },
+  "python": "3.12.8",
+  "platform": "macOS-26.6.1-arm64-arm-64bit",
+  "outputs": {
+    "db": "security.db",
+    "tracks_csv": "tracks.csv",
+    "tracks_stitched_csv": "tracks_stitched.csv",
+    "alerts_csv": "alerts.csv",
+    "frames_dir": "frames",
+    "console_log": "console.log"
+  },
+  "summary": {
+    "frames_tracked": 210,
+    "frames_indexed": 210,
+    "tracks": 9,
+    "person_tracks": 0,
+    "person_identities": 0,
+    "events": 20,
+    "alerts": 1,
+    "alerts_by_rule": {
+      "B04": 1
+    },
+    "alert_updates": 0,
+    "groups": 0,
+    "stitch_links": 0,
+    "runtime_s": 9.3
+  },
+  "error": null
+}

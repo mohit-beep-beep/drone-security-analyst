@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS frames(frame_id INTEGER PRIMARY KEY, frame_idx INT, video_ts REAL, sim_time TEXT, thumb_path TEXT, n_persons INT, n_vehicles INT, brightness REAL, sharpness REAL);
+CREATE TABLE IF NOT EXISTS detections(det_id INTEGER PRIMARY KEY AUTOINCREMENT, frame_id INT REFERENCES frames(frame_id), track_id INT, class_name TEXT, conf REAL, x1 REAL,y1 REAL,x2 REAL,y2 REAL, cx REAL,cy REAL, color TEXT, region TEXT);
+CREATE TABLE IF NOT EXISTS tracks(track_id INTEGER PRIMARY KEY, class_name TEXT, first_frame INT, last_frame INT, first_time TEXT, last_time TEXT, duration_s REAL, max_stationary_s REAL, color TEXT, status TEXT, stitched_id INT, online_identity INT);
+CREATE TABLE IF NOT EXISTS events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, sim_time TEXT, video_ts REAL, event_type TEXT, track_id INT, class_name TEXT, region TEXT, message TEXT, frame_id INT);
+CREATE TABLE IF NOT EXISTS alerts(alert_id INTEGER PRIMARY KEY AUTOINCREMENT, sim_time TEXT, video_ts REAL, rule_id TEXT, severity TEXT, track_id INT, message TEXT, evidence_frames TEXT, status TEXT DEFAULT 'open', region TEXT, track_ids TEXT, last_time TEXT, last_video_ts REAL, n_updates INT DEFAULT 0);
+CREATE TABLE IF NOT EXISTS telemetry(ts REAL, sim_time TEXT, battery_pct REAL, status TEXT, signal_pct REAL, temp_c REAL);
+CREATE TABLE IF NOT EXISTS track_links(from_track INT, to_track INT, gap_s REAL, dist_norm REAL, size_ratio REAL, color_sim REAL, cost REAL);
+CREATE TABLE IF NOT EXISTS run_meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE INDEX IF NOT EXISTS ix_det_class ON detections(class_name);
+CREATE INDEX IF NOT EXISTS ix_det_track ON detections(track_id);
+CREATE INDEX IF NOT EXISTS ix_frames_ts ON frames(video_ts);
+CREATE INDEX IF NOT EXISTS ix_events_time ON events(sim_time);
+CREATE INDEX IF NOT EXISTS ix_alerts_rule ON alerts(rule_id);
+CREATE TABLE IF NOT EXISTS alert_updates(update_id INTEGER PRIMARY KEY AUTOINCREMENT, alert_id INT, action TEXT, sim_time TEXT, video_ts REAL, track_ids TEXT, evidence_frames TEXT, message TEXT);
+CREATE INDEX IF NOT EXISTS ix_alert_updates ON alert_updates(alert_id);

@@ -1,0 +1,16 @@
+# Phase 2 evaluation settings (python -m evaluation.run_eval)
+iou_thr: 0.5                 # detection <-> GT match threshold (CLEAR MOT, IDF1, detection P/R)
+ignore_ioa: 0.5              # an unmatched prediction lying >= this fraction inside an ignore box is not a false positive
+type_map:                    # VIRAT object type -> evaluation class
+  Person: person
+  Vehicle: vehicle
+  Other: ignore              # static unlabelled boxes present all video
+  Prop: ignore
+  Push_Pulled_Object: ignore
+pred_class_map: {person: person, car: vehicle, truck: vehicle, bus: vehicle, motorcycle: vehicle, bicycle: vehicle}
+min_match_frames: 3          # a predicted track is mapped to the GT person it overlaps (IoU>=thr) most, if >= this many frames
+# Loitering ground truth comes from human activity labels, not from our stationary heuristic:
+loiter_activities: [activity_standing, Talking, specialized_talking_phone, specialized_texting_phone]
+merge_gap_s: 2.0             # merge an actor's label spans separated by <= this
+time_tol_s: 10.0             # alert <-> GT episode time tolerance
+loiter_sweep_s: [30, 45, 60, 90, 120, 150]

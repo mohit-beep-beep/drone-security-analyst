@@ -1,0 +1,15 @@
+run_id: 20261210-151453_VIRAT_S_000002  ->  data/runs/20261210-151453_VIRAT_S_000002
+
+=== Run summary ===
+run_id: 20261210-151453_VIRAT_S_000002  video: VIRAT_S_000002.mp4  annotations: yes
+frames tracked: 1513 @ 5 fps  indexed: 1513 @ 5 fps  (20.9 tracked fps)  imgsz 640  runtime: 72.4s
+tracks: 43  events: 134  alerts: 12
+  B01: 3
+  B02: 7
+  B03: 1
+  T02: 1
+person tracks: 41  alert updates merged into open episodes: 38  groups: 4
+stitching: car 2 tracks -> 2 identities (23 links total)
+stitching: person 41 tracks -> 18 identities (23 links total)
+alerts reference 42 track ids = 19 stitched identities
+outputs: data/runs/20261210-151453_VIRAT_S_000002

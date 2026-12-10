@@ -1,0 +1,12 @@
+run_id: 20261210-140701_VIRAT_S_000200_01_000226_000268  ->  data/runs/20261210-140701_VIRAT_S_000200_01_000226_000268
+
+=== Run summary ===
+run_id: 20261210-140701_VIRAT_S_000200_01_000226_000268  video: VIRAT_S_000200_01_000226_000268.mp4  annotations: no
+frames tracked: 210 @ 5 fps  indexed: 210 @ 5 fps  (22.6 tracked fps)  imgsz 640  runtime: 9.3s
+tracks: 9  events: 20  alerts: 1
+  B04: 1
+person tracks: 0  alert updates merged into open episodes: 0  groups: 0
+stitching: car 8 tracks -> 8 identities (0 links total)
+stitching: truck 1 tracks -> 1 identities (0 links total)
+alerts reference 1 track ids = 1 stitched identities
+outputs: data/runs/20261210-140701_VIRAT_S_000200_01_000226_000268

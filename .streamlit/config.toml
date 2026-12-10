@@ -1,0 +1,14 @@
+[theme]
+base = "dark"
+primaryColor = "#4FA3FF"
+backgroundColor = "#0B0F14"
+secondaryBackgroundColor = "#131A23"
+textColor = "#D5DCE4"
+font = "sans serif"
+
+[server]
+maxUploadSize = 30          # MB; the app enforces the real (configurable) 25 MB limit itself
+runOnSave = false
+
+[browser]
+gatherUsageStats = false

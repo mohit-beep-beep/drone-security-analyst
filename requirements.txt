@@ -1,0 +1,8 @@
+ultralytics==8.4.231
+opencv-python-headless
+numpy
+pandas
+pyyaml
+pytest
+streamlit==1.68.0
+google-genai==3.9.0

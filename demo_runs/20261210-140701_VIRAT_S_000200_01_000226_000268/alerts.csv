@@ -1,0 +1,2 @@
+alert_id,sim_time,video_ts,rule_id,severity,track_id,message,evidence_frames,status,region,track_ids,last_time,last_video_ts,n_updates
+1,23:57:23,23.8,B04,medium,28,"Car #28 (grey) is a returning-vehicle candidate (similar class+colour to #13 seen earlier), bottom-right","[110, 115, 120]",open,,[28],23:57:23,23.8,0

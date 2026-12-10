@@ -1,0 +1,32 @@
+# Dashboard / service-layer settings (Phase 3). Pipeline thresholds stay in settings.yaml / rules.yaml.
+runs_roots:                 # searched in order for completed runs (read-only); the first is also where uploads write
+  - data/runs
+  - demo_runs               # exported demo run(s) for deployment (scripts/export_demo.py)
+
+demo:
+  primary_video: VIRAT_S_000002.mp4
+  extra_videos: [VIRAT_S_000200_01_000226_000268.mp4]   # optional second scenario, shown only if a valid run exists
+  pinned_run_id: null       # set to force one run; otherwise the latest valid completed run of primary_video is used
+
+upload:
+  max_mb: 25
+  max_seconds: 60
+  max_width: 1920
+  max_height: 1080
+  allowed_codecs: [h264, avc1, hevc, hvc1, hev1, mp4v, fmp4, mpeg4]   # NOTE: browsers only play h264 inline; others still analyse
+  telemetry_max_mb: 2
+  uploads_dir: data/uploads  # temporary videos + job state (one folder per job)
+  retention_hours: 24        # uploaded videos and job folders older than this are deleted
+  max_active_jobs: 1         # NOTE: one CPU inference job at a time across the whole app
+
+replay:
+  tick_s: 0.5                # dashboard refresh interval while the demo replay is playing
+  speeds: [1, 2, 4, 8]
+  feed_items: 40
+
+llm:
+  provider: gemini
+  model: gemini-2.5-flash
+  api_key_env: [GEMINI_API_KEY, GOOGLE_API_KEY]
+  max_evidence_images: 3     # keyframes sent with the summary request (never the whole video)
+  max_tool_calls: 6

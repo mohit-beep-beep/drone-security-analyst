@@ -1,0 +1,10 @@
+# ByteTrack params (ultralytics format). Loaded via settings.yaml `tracker: config/tracker.yaml`.
+# NOTE: in ultralytics 8.4 max_frames_lost == track_buffer, counted in *tracked* frames (no frame-rate scaling),
+# so the lost-track memory in seconds = track_buffer / track_fps. Keep settings.lost_after_s >= that.
+tracker_type: bytetrack
+track_high_thresh: 0.25  # first-stage association: detections at/above this score
+track_low_thresh: 0.1    # second-stage: low-score boxes may extend existing tracks (inactive while detector conf 0.3 > this)
+new_track_thresh: 0.25   # unmatched detection must score >= this to start a new id
+track_buffer: 30         # 30 frames @ 5 fps = 6 s memory for lost tracks (use 90 if track_fps is 15)
+match_thresh: 0.8        # association cost threshold (IoU-based)
+fuse_score: True         # fuse detection score into the IoU cost

@@ -1,0 +1,40 @@
+video_path: data/videos/VIRAT_S_000002.mp4
+track_fps: 5             # frames fed to YOLO+ByteTrack. NOTE: ablation showed 15 fps gives MORE id switches here (41 -> 63-70 person tracks)
+index_fps: 5             # frames written to the frame index / evaluated by rules (must divide track_fps)
+sim_start_time: "23:57:00"
+model: yolo11n.pt
+conf: 0.3                # NOTE: ablation: 0.1 (to feed ByteTrack's low-score stage) gave no gain and more identities after stitching
+imgsz: 640               # YOLO input size (1920x1080 is downscaled to this on the long side)
+tracker: config/tracker.yaml
+classes: {0: person, 1: bicycle, 2: car, 3: motorcycle, 5: bus, 7: truck}
+runs_root: data/runs        # every run writes ONLY to data/runs/<run_id>/ (db, csv, thumbnails, run.json)
+annotations_dir: data/annotations  # ground truth is matched by video name: <dir>/<video stem>.*
+thumb_every_n: 3          # save a thumbnail every 3rd indexed frame (0.6s): feeds the dashboard's synced replay player
+thumb_width: 480
+lost_after_s: 6.0        # NOTE: must be >= tracker track_buffer / track_fps, or revived ids show up as duplicate 'enter'
+confirm_hits: 5          # a track id must be seen this many times ...
+min_track_age_s: 2.0     # ... AND span this long before it is logged or evaluated by any rule (kills flicker tracks)
+online_link: [person]     # classes whose newly confirmed tracks are linked to a just-lost track (stitching gates below)
+                          # -> shared identity for the B01 stationary clock and the B03 person/vehicle timer.
+                          # NOTE: persons only, so vehicle behaviour (B04 returning-vehicle candidate) is unchanged
+stationary_carry_max_jump: 0.5  # bbox heights: a relinked track inherits a stationary clock only if it starts this close
+window_s: 3.0            # stationary / speed window
+stationary_frac: 0.25    # displacement < frac * bbox height => stationary
+move_hysteresis: 1.5     # leave "stationary" only when displacement > hysteresis * threshold
+min_stationary_span: 0.8 # fraction of window_s the history must cover to judge stationary
+thumb_cache_frames: 1500 # in-memory jpeg ring so evidence frames can be written when an alert fires
+telemetry: {battery_start: 100.0, drain_per_min: 1.0, signal_base: 90.0, dip_prob: 0.005, seed: 0}
+groups: {min_size: 2, dist_frac: 1.5, min_s: 5.0, gap_s: 6.0, fresh_s: 1.0, match_frac: 2.0}  # dist/match scaled by mean person bbox height
+stitching:               # post-hoc tracklet stitching (pipeline/stitching.py); distances in bbox heights
+  enabled: true
+  max_gap_s: 8.0           # B may start at most this long after A ends
+  max_overlap_s: 0.5       # ... or overlap A by at most this (ByteTrack can emit the new id a frame early)
+  base_dist_frac: 1.0      # allowed centroid jump at gap 0
+  speed_frac: 1.0          # + this many heights per second of gap (walking pace)
+  max_size_ratio: 1.6      # bbox height ratio gate
+  min_color_sim: 0.2       # named-colour histogram intersection gate (skipped if a colour is missing)
+  w_size: 0.5
+  w_color: 0.5
+  w_time: 0.3
+  max_cost: 1.5
+  edge_frames: 3           # detections at each tracklet end used (median) for position/size

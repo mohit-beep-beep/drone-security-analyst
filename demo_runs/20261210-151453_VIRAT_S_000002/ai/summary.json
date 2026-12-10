@@ -1,0 +1,29 @@
+{
+  "provider": "deterministic",
+  "model": null,
+  "text": "Over 05:02.8 of footage (simulated clock 23:57:00\u201300:02:02), the system tracked about 18 distinct people (41 raw tracks) and 2 cars. The rule engine raised 12 alert(s): 3\u00d7 B01 loitering (first at 23:58:31, video 01:31.7); 7\u00d7 B02 after-hours presence (first at 23:57:03, video 00:03.0); 1\u00d7 B03 lingering near a vehicle (first at 23:59:04, video 02:04.3); 1\u00d7 T02 drone link degraded (first at 23:58:02, video 01:02.1). Human review suggested for potentially suspicious activity: alert #5 B01 at 23:58:31 (left); alert #10 B03 at 23:59:04 (centre); alert #11 B01 at 00:00:02 (bottom); alert #12 B01 at 00:00:30 (bottom-left).",
+  "observed": [
+    "Over 05:02.8 of footage (simulated clock 23:57:00\u201300:02:02), the system tracked about 18 distinct people (41 raw tracks) and 2 cars.",
+    "Activity: 4 group(s) of people formed; 32 stationary periods began.",
+    "The rule engine raised 12 alert(s): 3\u00d7 B01 loitering (first at 23:58:31, video 01:31.7); 7\u00d7 B02 after-hours presence (first at 23:57:03, video 00:03.0); 1\u00d7 B03 lingering near a vehicle (first at 23:59:04, video 02:04.3); 1\u00d7 T02 drone link degraded (first at 23:58:02, video 01:02.1)."
+  ],
+  "interpretation": "Alerts are threshold rules on observed behaviour (presence time, dwell, proximity); they do not establish intent. Person counts are estimates: tracker ids switch under occlusion, so identities are linked heuristically.",
+  "review": "Human review suggested for potentially suspicious activity: alert #5 B01 at 23:58:31 (left); alert #10 B03 at 23:59:04 (centre); alert #11 B01 at 00:00:02 (bottom); alert #12 B01 at 00:00:30 (bottom-left).",
+  "needs_review": true,
+  "evidence_frames": [
+    6,
+    159,
+    311
+  ],
+  "tool_calls": [
+    {
+      "tool": "get_overview",
+      "args": {}
+    },
+    {
+      "tool": "list_alerts",
+      "args": {}
+    }
+  ],
+  "generated_at": "2026-12-10T15:30:47"
+}

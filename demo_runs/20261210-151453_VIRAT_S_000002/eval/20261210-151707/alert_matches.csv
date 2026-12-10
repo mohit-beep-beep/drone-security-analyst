@@ -1,0 +1,18 @@
+rule,reference,system,alert_id,outcome,episode
+B01,human activity labels,live (YOLO),5,TP,0
+B01,human activity labels,live (YOLO),11,TP,1
+B01,human activity labels,live (YOLO),12,TP,2
+B01,human activity labels,oracle (GT tracks),4,TP,0
+B01,human activity labels,oracle (GT tracks),6,TP,1
+B01,human activity labels,oracle (GT tracks),7,TP,2
+B01,oracle rules on GT tracks,live (YOLO),5,TP,0
+B01,oracle rules on GT tracks,live (YOLO),11,TP,1
+B01,oracle rules on GT tracks,live (YOLO),12,TP,2
+B02,oracle rules on GT tracks,live (YOLO),1,TP,0
+B02,oracle rules on GT tracks,live (YOLO),2,FP_duplicate,
+B02,oracle rules on GT tracks,live (YOLO),4,TP,1
+B02,oracle rules on GT tracks,live (YOLO),6,FP_duplicate,
+B02,oracle rules on GT tracks,live (YOLO),7,FP_duplicate,
+B02,oracle rules on GT tracks,live (YOLO),8,FP_duplicate,
+B02,oracle rules on GT tracks,live (YOLO),9,FP_duplicate,
+B03,oracle rules on GT tracks,live (YOLO),10,TP,0
