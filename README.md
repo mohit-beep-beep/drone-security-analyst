@@ -1,6 +1,6 @@
 # Drone Security Analyst
 
-A drone docked at a fixed position watches one property, so its footage is effectively CCTV. The pipeline does the following:
+A drone at a fixed position watches one property, so its footage is effectively CCTV. The pipeline does the following:
 
 1. It detects and tracks people and vehicles with YOLO11n and ByteTrack.
 2. It turns tracks into a chronological **activity log**.
