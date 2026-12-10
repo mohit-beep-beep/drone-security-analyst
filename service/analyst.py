@@ -252,6 +252,23 @@ class Analyst:
     def provider(self):
         return f"gemini ({self.llm.get('model')})" if self.key else "deterministic (no API key configured)"
 
+    def _generate(self, client, **kw):
+        """generate_content on the configured model; on NOT_FOUND (model retired / not available to this key) try the
+        fallback models in order and remember the one that works for this session."""
+        models = [self.llm["model"]] + [m for m in self.llm.get("fallback_models", []) if m != self.llm["model"]]
+        err = None
+        for m in models:
+            try:
+                r = client.models.generate_content(model=m, **kw)
+                if m != self.llm["model"]:
+                    self.llm = dict(self.llm, model=m)  # later calls (tool loop) go straight to the working model
+                return r
+            except Exception as e:
+                if "NOT_FOUND" not in str(e) and "404" not in str(e):
+                    raise
+                err = e
+        raise err
+
     def _client(self):
         from google import genai
         return genai.Client(api_key=self.key)
@@ -375,8 +392,8 @@ class Analyst:
             with open(p, "rb") as f:
                 parts.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
         client = self._client()  # NOTE: keep a reference; a temporary client is closed before the request is sent
-        resp = client.models.generate_content(
-            model=self.llm["model"], contents=parts,
+        resp = self._generate(
+            client, contents=parts,
             config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.2,
                                                response_mime_type="application/json"))
         d = json.loads(resp.text)
@@ -419,7 +436,7 @@ class Analyst:
         client = self._client()  # NOTE: keep a reference; a temporary client is closed before the request is sent
         resp = None
         for _ in range(int(self.llm.get("max_tool_calls", 6)) + 1):
-            resp = client.models.generate_content(model=self.llm["model"], contents=contents, config=config)
+            resp = self._generate(client, contents=contents, config=config)
             calls = resp.function_calls or []
             if not calls:
                 break
@@ -438,7 +455,7 @@ class Analyst:
             return False, "No GEMINI_API_KEY / GOOGLE_API_KEY found in the environment or Streamlit secrets."
         try:
             client = self._client()
-            r = client.models.generate_content(model=self.llm["model"], contents="Reply with the single word OK.")
+            r = self._generate(client, contents="Reply with the single word OK.")
             return True, f"Gemini answered: {(r.text or '').strip()[:40]!r} (model {self.llm['model']})"
         except Exception as e:
             return False, describe_error(e)

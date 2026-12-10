@@ -396,3 +396,6 @@ the Gemini path is untested against the live API (no key here). Its failure path
   declared parameters ever run, and tool errors go back to the model as data. Errors now show Google's actual message,
   and the AI Analyst page has a "Test Gemini connection" button. 90 tests pass. Not yet verified against the live API
   (no key here).
+- Live Gemini error from the deployed app: `404 NOT_FOUND: models/gemini-2.5-flash is no longer available to new users`.
+  Switched to `gemini-3.5-flash-lite` (the replacement Google named) and added `llm.fallback_models`: a NOT_FOUND
+  moves on to the next model, which is then remembered for the rest of the session. 91 tests pass.

@@ -497,3 +497,31 @@ def test_runs_from_older_pipeline_versions_load(tmp_path):
     rd = RunData(ctx.dir)
     assert rd.feed() and rd.overview()["tracks"] and rd.alerts() and rd.identity_of()
     assert all(a["history"] == [] for a in rd.alerts())
+
+
+def test_gemini_retired_model_falls_back(rd, monkeypatch):
+    """A model that returns 404 NOT_FOUND (retired for new keys) is skipped for the next configured model."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-real-key")
+    cfg = yaml.safe_load(open("config/app.yaml"))
+    cfg["llm"].update(model="old-model", fallback_models=["new-model"])
+    an = Analyst(rd, cfg)
+    tried = []
+
+    class Resp:
+        function_calls = None
+        text = "OK"
+
+    class Models:
+        def generate_content(self, model, **kw):
+            tried.append(model)
+            if model == "old-model":
+                raise RuntimeError("404 NOT_FOUND. models/old-model is no longer available to new users")
+            return Resp()
+
+    class Client:
+        models = Models()
+    monkeypatch.setattr(an, "_client", lambda: Client())
+    ok, msg = an.test_connection()
+    assert ok and "new-model" in msg and tried == ["old-model", "new-model"]
+    an.ask("how many cars?")
+    assert tried[-1] == "new-model" and "old-model" not in tried[2:]  # remembered for later calls

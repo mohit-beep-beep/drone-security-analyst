@@ -79,7 +79,7 @@ Each upload gets a job folder `data/uploads/<job_id>/` (video, optional telemetr
 
 * The model never sees SQL. It can only call nine read-only functions: overview, alerts, one alert, events, counts, track, frame search, telemetry, rule explanation. These run parameterised queries on a connection opened `mode=ro` with `PRAGMA query_only=ON`.
 * The analyst cannot create alerts. Its prompt forbids claims about intent and requires timestamps.
-* **Gemini** is used when `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) is set; the model is configured in `config/app.yaml`. The summary request sends run facts plus at most 3 evidence keyframes, never the whole video.
+* **Gemini** is used when `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) is set; the model (default `gemini-3.5-flash-lite`, with fallbacks if Google retires it) is configured in `config/app.yaml`. The summary request sends run facts plus at most 3 evidence keyframes, never the whole video.
 * **No key, or the provider fails**: a deterministic summary and an offline analyst that maps common questions onto the same tools. The rest of the dashboard is unaffected.
 
 ## Deployment (Streamlit Community Cloud)
