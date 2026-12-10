@@ -415,3 +415,5 @@ the Gemini path is untested against the live API (no key here). Its failure path
 - Evaluation page: four before → after cards (alerts 55 → 12, IDs for 7 people 71 → 18, loitering 22 s late → on time,
   person at the parked car missed → found), a five-number scorecard and the known weak spots. The full tables are in
   one folded expander. Before-values live in config/eval_history.yaml (earlier runs, see above).
+- Demo videos are shown as "Footage 1" / "Footage 2" (`demo.labels` in config/app.yaml). File names and run ids stay
+  internal; AI text that quotes the file name is rewritten to the display name.

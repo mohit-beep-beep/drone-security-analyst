@@ -56,6 +56,7 @@ def demo_runs():
                             if vid == cfg["demo"]["primary_video"] else None)
         if r:
             out.append(dict(video=vid, run_id=r["run_id"], dir=r["dir"],
+                            name=(cfg["demo"].get("labels") or {}).get(vid) or vid.replace(".mp4", ""),
                             annotated=r["meta"].get("annotations", {}).get("available", False)))
     return out
 
@@ -109,11 +110,11 @@ with st.sidebar:
             st.error("No valid precomputed demo run was found. Run the pipeline on the demo video first "
                      "(python -m pipeline.run_pipeline --video data/videos/VIRAT_S_000002.mp4).")
         else:
-            labels = [f"{r['video'].replace('.mp4', '')}{' · ground truth' if r['annotated'] else ''}" for r in runs]
+            labels = [f"{r['name']}{' · hand-labelled' if r['annotated'] else ''}" for r in runs]
             i = st.selectbox("Scenario", range(len(runs)), format_func=lambda k: labels[k], key="scenario")
             r = runs[i]
             ctx["rd"] = run_data(r["dir"], os.path.getmtime(os.path.join(r["dir"], "run.json")))
-            ctx["label"] = r["video"]
+            ctx["label"] = r["name"]
             st.caption("Precomputed analysis of a sample video. Nothing is re-processed when you open it.")
     else:
         rid = ss.get("upload_run")

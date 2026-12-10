@@ -101,7 +101,7 @@ def test_demo_selects_latest_valid_completed_run(tmp_path):
 def _app_cfg(tmp_path, root):
     cfg = yaml.safe_load(open("config/app.yaml"))
     cfg["runs_roots"] = [str(root)]
-    cfg["demo"].update(primary_video="demo.mp4", extra_videos=[], pinned_run_id=None)
+    cfg["demo"].update(primary_video="demo.mp4", extra_videos=[], pinned_run_id=None, labels={"demo.mp4": "Footage 1"})
     cfg["upload"]["uploads_dir"] = str(tmp_path / "uploads")
     p = tmp_path / "app.yaml"
     p.write_text(yaml.safe_dump(cfg))
@@ -124,7 +124,8 @@ def test_app_loads_demo_without_inference(tmp_path, monkeypatch, run):
     at = AppTest.from_file(os.path.abspath("streamlit_app.py"), default_timeout=60).run()
     assert not at.exception, at.exception
     text = " ".join(m.value for m in at.markdown)
-    assert "DEMO REPLAY — PRECOMPUTED ANALYSIS" in text and os.path.basename(run.dir) in text
+    assert "DEMO REPLAY — PRECOMPUTED ANALYSIS" in text and "Footage 1" in text
+    assert "demo.mp4" not in text  # the display name replaces the file name
     assert not os.path.exists(tmp_path / "uploads" / ".active.lock")
     # upload mode renders too (same app, other source)
     at.session_state["_mode_next"] = "Analyse your own video"

@@ -25,9 +25,19 @@ def _hdr(title, kicker=""):
     c = _ctx()
     ui.page_title(title, kicker)
     if c["mode"] == "demo":
-        ui.banner("DEMO REPLAY — PRECOMPUTED ANALYSIS", c["label"], f"run {c['rd'].run_id}")
+        ui.banner("DEMO REPLAY — PRECOMPUTED ANALYSIS", c["label"])
     else:
-        ui.banner("UPLOADED VIDEO — OFFLINE ANALYSIS", c["label"], f"run {c['rd'].run_id}")
+        ui.banner("UPLOADED VIDEO — OFFLINE ANALYSIS", c["label"])
+
+
+def _clean(text):
+    """User-facing AI text: rule names instead of codes, the demo's display name instead of its file name."""
+    text = plain_rules(text or "")
+    c = _ctx()
+    vid = os.path.basename(c["rd"].meta.get("video", {}).get("name") or "")
+    if c["mode"] == "demo" and vid:
+        text = text.replace(vid, c["label"]).replace(vid.rsplit(".", 1)[0], c["label"])
+    return text
 
 
 def _parse_t(s):
@@ -170,14 +180,14 @@ def _summary_block(rd, c, key):
     if gen or not s or stale:
         with st.spinner("Summarising from the run's events, alerts and up to 3 evidence keyframes…"):
             s = an.summary(refresh=bool(gen))
-    st.markdown(plain_rules(s["text"]))
+    st.markdown(_clean(s["text"]))
     with st.expander("Facts vs interpretation", expanded=False):
         st.markdown("**Observed**")
         for x in s.get("observed", []):
-            st.markdown(f"- {plain_rules(x)}")
-        st.markdown(f"**Interpretation** — {plain_rules(s.get('interpretation', ''))}")
+            st.markdown(f"- {_clean(x)}")
+        st.markdown(f"**Interpretation** — {_clean(s.get('interpretation', ''))}")
         st.markdown(f"**Human review** — {'recommended' if s.get('needs_review') else 'not required'}: "
-                    f"{plain_rules(s.get('review', ''))}")
+                    f"{_clean(s.get('review', ''))}")
         st.caption(f"generated {s.get('generated_at', '')} by {s.get('provider')}"
                    + (f" ({s['model']})" if s.get("model") else "")
                    + (f" · LLM error, fell back: {s['llm_error']}" if s.get("llm_error") else ""))
@@ -436,7 +446,7 @@ def analyst():
             clicked = q
     for m in hist:
         with st.chat_message(m["role"], avatar=":material/person:" if m["role"] == "user" else ":material/radar:"):
-            st.markdown(plain_rules(m["content"]) if m["role"] == "assistant" else m["content"])
+            st.markdown(_clean(m["content"]) if m["role"] == "assistant" else m["content"])
             if m.get("evidence"):
                 ui.evidence_strip(rd, m["evidence"], key=f"ch{id(m)}", n=3)
     q = st.chat_input("Ask about events, alerts, tracks, times…") or clicked
@@ -498,7 +508,7 @@ def evaluation():
              f"({perf['realtime_factor']}× real time)." if perf["runtime_s"] and perf["realtime_factor"] else "")
     if not rd.has_annotations:
         st.info("Accuracy can only be measured on a video with hand-labelled ground truth. Select the "
-                "VIRAT_S_000002 demo to see it. " + speed)
+                "Footage 1 demo to see it. " + speed)
         return
     m = rd.latest_eval()
     if not m:

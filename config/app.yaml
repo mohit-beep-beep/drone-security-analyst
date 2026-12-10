@@ -6,6 +6,9 @@ runs_roots:                 # searched in order for completed runs (read-only); 
 demo:
   primary_video: VIRAT_S_000002.mp4
   extra_videos: [VIRAT_S_000200_01_000226_000268.mp4]   # optional second scenario, shown only if a valid run exists
+  labels:                   # what the website calls each preloaded video (file names stay internal)
+    VIRAT_S_000002.mp4: Footage 1
+    VIRAT_S_000200_01_000226_000268.mp4: Footage 2
   pinned_run_id: null       # set to force one run; otherwise the latest valid completed run of primary_video is used
 
 upload:
