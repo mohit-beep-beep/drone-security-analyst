@@ -160,15 +160,23 @@ class RunData:
             return t
         return dict(source="simulated", seed=self.meta.get("settings", {}).get("telemetry", {}).get("seed"))
 
+    @functools.lru_cache(maxsize=None)
+    def cols(self, table):
+        """Columns a table has in THIS run's db. NOTE: runs made by older pipeline versions lack newer columns."""
+        return {r[1] for r in self.con.execute(f"PRAGMA table_info({table})")} if table in self.tables else set()
+
     def identity_of(self):
         """track_id -> displayed identity (post-hoc stitched id, else the online identity, else itself)."""
+        have = self.cols("tracks")
+        pick = ", ".join(c if c in have else f"NULL AS {c}" for c in ("stitched_id", "online_identity"))
         return {r["track_id"]: (r["stitched_id"] or r["online_identity"] or r["track_id"])
-                for r in self.q("SELECT track_id, stitched_id, online_identity FROM tracks")}
+                for r in self.q(f"SELECT track_id, {pick} FROM tracks")}
 
     # ---------- overview ----------
     def overview(self):
         s = self.meta.get("summary") or {}
-        cls = self.q("SELECT class_name, count(*) n, count(DISTINCT coalesce(stitched_id, track_id)) ids "
+        sid = "stitched_id" if "stitched_id" in self.cols("tracks") else "NULL"
+        cls = self.q(f"SELECT class_name, count(*) n, count(DISTINCT coalesce({sid}, track_id)) ids "
                      "FROM tracks GROUP BY class_name")
         by = {r["class_name"]: r for r in cls}
         persons = by.get("person", {})

@@ -388,3 +388,11 @@ the Gemini path is untested against the live API (no key here). Its failure path
   passing plain wrapper functions with the same name/signature/docstring. (2) `self._client().models.generate_content`
   let the temporary client be garbage-collected and closed before the request; the summary path had the same bug. Fixed
   by holding the client in a variable. Two regression tests fail on the old code. 88 tests pass.
+- Scenario switch crash (Dec 10): the VIRAT_S_000200 demo run predates `tracks.online_identity`, so the feed query
+  failed ("no such column"). RunData now reads only the columns a run's db actually has; all 11 runs on disk were
+  checked through every query and analyst question.
+- Gemini, second pass: replaced the SDK's automatic function calling (its schemas are generated from type hints,
+  e.g. `items: {}` for list results) with explicit FunctionDeclarations and our own loop. Only allowlisted names and
+  declared parameters ever run, and tool errors go back to the model as data. Errors now show Google's actual message,
+  and the AI Analyst page has a "Test Gemini connection" button. 90 tests pass. Not yet verified against the live API
+  (no key here).

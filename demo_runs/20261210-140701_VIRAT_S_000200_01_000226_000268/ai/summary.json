@@ -1,0 +1,27 @@
+{
+  "provider": "deterministic",
+  "model": null,
+  "text": "Over 00:42.0 of footage (simulated clock 23:57:00\u201323:57:42), the system tracked about 0 distinct people (0 raw tracks) and 8 cars, 1 truck. The rule engine raised 1 alert(s): 1\u00d7 B04 vehicle long stop / repeat visit (first at 23:57:23, video 00:23.8). Human review suggested for potentially suspicious activity: alert #1 B04 at 23:57:23 (None).",
+  "observed": [
+    "Over 00:42.0 of footage (simulated clock 23:57:00\u201323:57:42), the system tracked about 0 distinct people (0 raw tracks) and 8 cars, 1 truck.",
+    "Activity: 5 stationary periods began; 1 returning-vehicle candidate(s) (unconfirmed).",
+    "The rule engine raised 1 alert(s): 1\u00d7 B04 vehicle long stop / repeat visit (first at 23:57:23, video 00:23.8)."
+  ],
+  "interpretation": "Alerts are threshold rules on observed behaviour (presence time, dwell, proximity); they do not establish intent. Person counts are estimates: tracker ids switch under occlusion, so identities are linked heuristically.",
+  "review": "Human review suggested for potentially suspicious activity: alert #1 B04 at 23:57:23 (None).",
+  "needs_review": true,
+  "evidence_frames": [
+    110
+  ],
+  "tool_calls": [
+    {
+      "tool": "get_overview",
+      "args": {}
+    },
+    {
+      "tool": "list_alerts",
+      "args": {}
+    }
+  ],
+  "generated_at": "2026-12-10T18:28:16"
+}

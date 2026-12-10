@@ -226,7 +226,7 @@ def test_ai_access_is_read_only(rd, run, monkeypatch):
         assert all(c["tool"] in Tools.NAMES for c in r["tool_calls"])
     assert (os.path.getmtime(run.db), os.path.getsize(run.db)) == before
     assert rd.one("SELECT count(*) FROM alerts") > 0
-    assert set(Tools.NAMES) == {n for n in dir(Tools) if not n.startswith("_") and n not in ("NAMES", "as_functions")}
+    assert set(Tools.NAMES) == {n for n in dir(Tools) if not n.startswith("_") and n not in ("NAMES", "as_functions", "declarations", "run")}
 
 
 # ------------------------------------------------------------------ 16 + 17. summary per run; no API key
@@ -425,6 +425,7 @@ def test_gemini_client_is_kept_alive(rd, monkeypatch):
     seen = {}
 
     class Resp:
+        function_calls = None
         text = '{"summary": "Two cars and several people were observed.", "observed_facts": ["2 cars"], ' \
                '"interpretation": "none", "needs_review": false, "review_reason": "n/a"}'
 
@@ -433,7 +434,8 @@ def test_gemini_client_is_kept_alive(rd, monkeypatch):
     class Models:  # like the SDK: holds the shared transport, not the Client that closes it on __del__
         def generate_content(self, model, contents, config):
             assert not state["closed"], "client was closed before the request"
-            seen["tools"] = len(config.tools or [])
+            if config.tools:
+                seen["tools"] = len(config.tools[0].function_declarations)
             return Resp()
 
     class Client:
@@ -449,3 +451,49 @@ def test_gemini_client_is_kept_alive(rd, monkeypatch):
     assert s["provider"] == "gemini" and s["text"].startswith("Two cars") and "llm_error" not in s
     r = an.ask("how many cars were there in the footage")
     assert r["provider"].startswith("gemini") and seen["tools"] == len(Tools.NAMES)
+
+
+def test_gemini_tool_loop_runs_allowlisted_tools(rd, monkeypatch):
+    """The manual loop executes the model's function calls through Tools.run and feeds results back."""
+    from google.genai import types
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-real-key")
+    an = Analyst(rd, yaml.safe_load(open("config/app.yaml")))
+    sent = []
+
+    def resp(calls=None, text=None):
+        parts = [types.Part(function_call=types.FunctionCall(name=n, args=a)) for n, a in (calls or [])] or \
+            [types.Part.from_text(text=text)]
+        return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model",
+                                                                                                parts=parts))])
+    script = [resp(calls=[("count_objects", {"class_name": "car"}), ("drop_tables", {}),
+                          ("list_alerts", {"rule_id": "B01", "sql": "DELETE FROM alerts"})]),
+              resp(text="There was 1 car; alert #1 is B01.")]
+
+    class Models:
+        def generate_content(self, model, contents, config):
+            sent.append(list(contents))
+            return script[len(sent) - 1]
+
+    class Client:
+        models = Models()
+    monkeypatch.setattr(an, "_client", lambda: Client())
+    r = an.ask("how many cars?")
+    assert r["text"] == "There was 1 car; alert #1 is B01." and r["provider"].startswith("gemini")
+    assert [c["tool"] for c in r["tool_calls"]] == ["count_objects", "list_alerts"]   # unknown tool never ran
+    fr = [p.function_response for p in sent[1][-1].parts]
+    assert fr[0].response["result"] == {"car": {"tracks": 1, "identities": 1}}
+    assert "unknown tool" in fr[1].response["result"]["error"]
+    assert rd.one("SELECT count(*) FROM alerts") > 0 and r["alert_ids"] == [1]
+
+
+def test_runs_from_older_pipeline_versions_load(tmp_path):
+    """Regression: a run made before tracks.online_identity / alert_updates existed crashed the dashboard."""
+    ctx = make_run(tmp_path / "r", seconds=20)
+    con = sqlite3.connect(ctx.db)
+    con.execute("ALTER TABLE tracks DROP COLUMN online_identity")
+    con.execute("DROP TABLE alert_updates")
+    con.commit()
+    con.close()
+    rd = RunData(ctx.dir)
+    assert rd.feed() and rd.overview()["tracks"] and rd.alerts() and rd.identity_of()
+    assert all(a["history"] == [] for a in rd.alerts())

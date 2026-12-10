@@ -437,6 +437,12 @@ def analyst():
     an = Analyst(rd, c["cfg"])
     st.caption(f"Provider: {an.provider}. The analyst answers only from this run's database through an allowlist "
                "of read-only query functions (no free SQL, no writes). It cannot create alerts.")
+    with st.expander("Gemini connection check"):
+        st.caption("Sends one tiny request (no run data) and shows Google's exact reply or error.")
+        if st.button("Test Gemini connection", key="gem_test"):
+            with st.spinner("Contacting Gemini…"):
+                ok, msg = an.test_connection()
+            (st.success if ok else st.error)(msg)
     st.markdown("#### Video summary")
     _summary_block(rd, c, key="an")
     st.divider()

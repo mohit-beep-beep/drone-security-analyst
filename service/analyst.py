@@ -168,6 +168,44 @@ class Tools:
         return dict(rule_id=rid, title=RULE_INFO[rid][0], logic=self.rd.rule_explanation(rid),
                     severity=self.rd.rules.get(rid, {}).get("severity"))
 
+    _TYPES = {int: "INTEGER", float: "NUMBER", str: "STRING", bool: "BOOLEAN"}
+
+    def declarations(self):
+        """Explicit Gemini function declarations built from the allowlisted methods' signatures and docstrings."""
+        import inspect
+        from google.genai import types
+        out = []
+        for name in self.NAMES:
+            m = getattr(self, name)
+            props, req = {}, []
+            for p in inspect.signature(m).parameters.values():
+                props[p.name] = types.Schema(type=self._TYPES[p.annotation])
+                if p.default is inspect.Parameter.empty:
+                    req.append(p.name)
+            params = types.Schema(type="OBJECT", properties=props, required=req) if props else None
+            out.append(types.FunctionDeclaration(name=name, description=" ".join((m.__doc__ or name).split()),
+                                                 parameters=params))
+        return out
+
+    def run(self, name, args):
+        """Execute one model-requested call: only allowlisted names, only declared parameters, coerced types."""
+        import inspect
+        if name not in self.NAMES:
+            return {"error": f"unknown tool {name}"}
+        m = getattr(self, name)
+        sig = inspect.signature(m).parameters
+        clean = {}
+        for k, v in (args or {}).items():
+            if k in sig:
+                try:
+                    clean[k] = sig[k].annotation(v) if sig[k].annotation is not bool else bool(v)
+                except (TypeError, ValueError):
+                    return {"error": f"bad value for {k}: {v!r}"}
+        try:
+            return m(**clean)
+        except Exception as e:  # a tool error goes back to the model as data, not as a crash
+            return {"error": f"{type(e).__name__}: {e}"}
+
     def as_functions(self):
         """Plain functions for Gemini function calling. NOTE: not bound methods: the SDK deep-copies its config,
         and copying a bound method copies this object and its sqlite connection (TypeError: cannot pickle)."""
@@ -184,6 +222,17 @@ class Tools:
             f.__annotations__ = dict(m.__annotations__)
             out.append(f)
         return out
+
+
+def describe_error(e):
+    """Short, user-facing description of a provider error (never includes the key)."""
+    msg = " ".join(str(e).split())
+    for marker in ("API key not valid", "PERMISSION_DENIED", "RESOURCE_EXHAUSTED", "NOT_FOUND", "UNAVAILABLE",
+                   "DEADLINE_EXCEEDED", "INVALID_ARGUMENT"):
+        if marker in msg:
+            i = msg.index(marker)
+            return f"{type(e).__name__}: {msg[max(0, i - 20): i + 220]}"
+    return f"{type(e).__name__}: {msg[:240]}"
 
 
 def api_key(cfg):
@@ -230,7 +279,7 @@ class Analyst:
             try:
                 s = self.llm_summary(s)
             except Exception as e:  # provider down / quota / bad output -> keep the deterministic summary
-                s["llm_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+                s["llm_error"] = describe_error(e)
         s["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
         for p in self._cache_paths():  # NOTE: run folder first; fall back to an app cache if it is read-only
             try:
@@ -352,25 +401,47 @@ class Analyst:
                 return self._ask_llm(question, history or [])
             except Exception as e:
                 r = self._ask_rules(question)
-                r["text"] = f"(Gemini unavailable: {type(e).__name__}; answered by the offline analyst.)\n\n" + r["text"]
+                r["text"] = f"(Gemini unavailable: {describe_error(e)}; answered by the offline analyst.)\n\n" + r["text"]
                 return r
         return self._ask_rules(question)
 
     def _ask_llm(self, question, history):
+        """Manual tool-calling loop. NOTE: explicit declarations + our own loop instead of the SDK's automatic
+        function calling, so we control exactly what schema is sent and which functions can run."""
         from google.genai import types
         t = Tools(self.rd)
         convo = "".join(f"{m['role']}: {m['content'][:600]}\n" for m in history[-6:])
         prompt = (f"Earlier conversation:\n{convo}\n" if convo else "") + f"Question: {question}"
+        contents = [types.Content(role="user", parts=[types.Part.from_text(text=prompt)])]
+        config = types.GenerateContentConfig(
+            system_instruction=SYSTEM, temperature=0.1, tools=[types.Tool(function_declarations=t.declarations())],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
         client = self._client()  # NOTE: keep a reference; a temporary client is closed before the request is sent
-        resp = client.models.generate_content(
-            model=self.llm["model"], contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM, temperature=0.1, tools=t.as_functions(),
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(
-                    maximum_remote_calls=int(self.llm.get("max_tool_calls", 6)))))
-        text = (resp.text or "").strip() or "I could not find an answer in this run's data."
+        resp = None
+        for _ in range(int(self.llm.get("max_tool_calls", 6)) + 1):
+            resp = client.models.generate_content(model=self.llm["model"], contents=contents, config=config)
+            calls = resp.function_calls or []
+            if not calls:
+                break
+            contents.append(resp.candidates[0].content)  # keeps the model's turn (incl. thought signatures)
+            parts = [types.Part.from_function_response(name=c.name, response={"result": t.run(c.name, c.args)})
+                     for c in calls]
+            contents.append(types.Content(role="user", parts=parts))
+        text = ((resp.text if resp is not None else "") or "").strip() or \
+            "I could not find an answer in this run's data."
         ev, aids = self._evidence_from(t.calls, text)
         return dict(text=text, provider=self.provider, tool_calls=t.calls, evidence_frames=ev, alert_ids=aids)
+
+    def test_connection(self):
+        """One tiny request, no run data: returns (ok, message). Used by the dashboard's diagnostics button."""
+        if not self.key:
+            return False, "No GEMINI_API_KEY / GOOGLE_API_KEY found in the environment or Streamlit secrets."
+        try:
+            client = self._client()
+            r = client.models.generate_content(model=self.llm["model"], contents="Reply with the single word OK.")
+            return True, f"Gemini answered: {(r.text or '').strip()[:40]!r} (model {self.llm['model']})"
+        except Exception as e:
+            return False, describe_error(e)
 
     def _evidence_from(self, calls, text):
         aids = [int(c["args"]["alert_id"]) for c in calls if c["tool"] == "get_alert" and "alert_id" in c["args"]]
