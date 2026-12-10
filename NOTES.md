@@ -399,3 +399,6 @@ the Gemini path is untested against the live API (no key here). Its failure path
 - Live Gemini error from the deployed app: `404 NOT_FOUND: models/gemini-2.5-flash is no longer available to new users`.
   Switched to `gemini-3.5-flash-lite` (the replacement Google named) and added `llm.fallback_models`: a NOT_FOUND
   moves on to the next model, which is then remembered for the rest of the session. 91 tests pass.
+- Upload jobs failed on Streamlit Cloud: `ModuleNotFoundError: No module named 'lap'`. ByteTrack needs `lap`, which
+  ultralytics only auto-installs at runtime (worked locally, not on the cloud). Pinned `lap==0.5.14`. Verified in a
+  fresh venv built only from requirements.txt with YOLO_AUTOINSTALL=False: full pipeline on an MPEG-4 clip + 91 tests pass.

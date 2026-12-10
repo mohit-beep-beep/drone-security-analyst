@@ -1,4 +1,5 @@
 ultralytics==8.4.231
+lap==0.5.14              # ByteTrack matching; ultralytics only auto-installs it at runtime (fails on Streamlit Cloud)
 opencv-python-headless
 numpy
 pandas
