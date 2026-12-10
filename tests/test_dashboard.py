@@ -401,3 +401,51 @@ def test_cleanup_of_expired_uploads(tmp_path):
     removed = uploads.cleanup_expired(str(up), 24, now=now)
     assert sorted(removed) == ["abandoned", "old"]
     assert sorted(os.listdir(up)) == ["fresh", "running"]
+
+
+def test_gemini_tools_survive_sdk_deepcopy(rd):
+    """Regression: bound methods made the SDK deep-copy the sqlite connection (TypeError: cannot pickle)."""
+    import copy
+    import inspect
+    from google.genai import types
+    t = Tools(rd)
+    fns = t.as_functions()
+    copy.deepcopy(types.GenerateContentConfig(tools=fns))
+    assert [f.__name__ for f in fns] == Tools.NAMES
+    for f in fns:
+        m = getattr(t, f.__name__)
+        assert f.__doc__ == m.__doc__ and inspect.signature(f) == inspect.signature(m)
+    assert fns[Tools.NAMES.index("list_alerts")](rule_id="B01") == t.list_alerts("B01")
+
+
+def test_gemini_client_is_kept_alive(rd, monkeypatch):
+    """Regression: a temporary client was closed before the request ('client has been closed')."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-real-key")
+    an = Analyst(rd, yaml.safe_load(open("config/app.yaml")))
+    seen = {}
+
+    class Resp:
+        text = '{"summary": "Two cars and several people were observed.", "observed_facts": ["2 cars"], ' \
+               '"interpretation": "none", "needs_review": false, "review_reason": "n/a"}'
+
+    state = {"closed": False}
+
+    class Models:  # like the SDK: holds the shared transport, not the Client that closes it on __del__
+        def generate_content(self, model, contents, config):
+            assert not state["closed"], "client was closed before the request"
+            seen["tools"] = len(config.tools or [])
+            return Resp()
+
+    class Client:
+        def __init__(self):
+            state["closed"] = False
+            self.models = Models()
+
+        def __del__(self):
+            state["closed"] = True
+
+    monkeypatch.setattr(an, "_client", lambda: Client())
+    s = an.summary(refresh=True)
+    assert s["provider"] == "gemini" and s["text"].startswith("Two cars") and "llm_error" not in s
+    r = an.ask("how many cars were there in the footage")
+    assert r["provider"].startswith("gemini") and seen["tools"] == len(Tools.NAMES)

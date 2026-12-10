@@ -383,3 +383,8 @@ the Gemini path is untested against the live API (no key here). Its failure path
   20261210-140701_VIRAT_S_000200… (0.9 MB). No videos, no absolute paths. Verified that the app loads its demo from
   `demo_runs/` alone. Pinned streamlit 1.68.0 / google-genai 3.9.0 / ultralytics 8.4.231; replaced the deprecated
   `use_container_width` with `width="stretch"`.
+- Gemini bugs found on the deployed app (Dec 10): questions fell back with `TypeError`. (1) The SDK deep-copies its
+  config, and the tools were bound methods, so it tried to copy the RunData sqlite connection ("cannot pickle"). Fixed by
+  passing plain wrapper functions with the same name/signature/docstring. (2) `self._client().models.generate_content`
+  let the temporary client be garbage-collected and closed before the request; the summary path had the same bug. Fixed
+  by holding the client in a variable. Two regression tests fail on the old code. 88 tests pass.

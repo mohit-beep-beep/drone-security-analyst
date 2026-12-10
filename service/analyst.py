@@ -169,7 +169,21 @@ class Tools:
                     severity=self.rd.rules.get(rid, {}).get("severity"))
 
     def as_functions(self):
-        return [getattr(self, n) for n in self.NAMES]
+        """Plain functions for Gemini function calling. NOTE: not bound methods: the SDK deep-copies its config,
+        and copying a bound method copies this object and its sqlite connection (TypeError: cannot pickle)."""
+        import inspect
+        out = []
+        for name in self.NAMES:
+            m = getattr(self, name)
+
+            def f(*args, _m=m, **kwargs):
+                return _m(*args, **kwargs)
+            f.__name__ = f.__qualname__ = name
+            f.__doc__ = m.__doc__
+            f.__signature__ = inspect.signature(m)
+            f.__annotations__ = dict(m.__annotations__)
+            out.append(f)
+        return out
 
 
 def api_key(cfg):
@@ -311,7 +325,8 @@ class Analyst:
                          f"{a['first']['clock']}.")
             with open(p, "rb") as f:
                 parts.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
-        resp = self._client().models.generate_content(
+        client = self._client()  # NOTE: keep a reference; a temporary client is closed before the request is sent
+        resp = client.models.generate_content(
             model=self.llm["model"], contents=parts,
             config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.2,
                                                response_mime_type="application/json"))
@@ -346,7 +361,8 @@ class Analyst:
         t = Tools(self.rd)
         convo = "".join(f"{m['role']}: {m['content'][:600]}\n" for m in history[-6:])
         prompt = (f"Earlier conversation:\n{convo}\n" if convo else "") + f"Question: {question}"
-        resp = self._client().models.generate_content(
+        client = self._client()  # NOTE: keep a reference; a temporary client is closed before the request is sent
+        resp = client.models.generate_content(
             model=self.llm["model"], contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM, temperature=0.1, tools=t.as_functions(),
