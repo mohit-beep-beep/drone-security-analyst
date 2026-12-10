@@ -1,0 +1,13 @@
+# "Before" values for the Evaluation page's improvement cards (VIRAT_S_000002 only).
+# Each was measured on an earlier run of the same video (see NOTES.md for the run ids and the full tables).
+# The "after" value on each card is read live from the selected run's latest evaluation, not from here.
+video: VIRAT_S_000002.mp4
+alerts_total:
+  before: 55          # baseline v2: one alert per tracker id (B02 alone raised 50)
+  fix: "Sightings of the same behaviour in the same area are grouped into one incident."
+loiter_delay_s:
+  before: 22.3        # run 20261210-140713, B01 vs human labels, mean time-to-detect
+  fix: "The 60 s 'standing still' clock now survives the tracker losing and re-finding the same person."
+near_vehicle_found:
+  before: 0           # run 20261210-140713, B03 vs reference: 0 of 1 episodes found
+  fix: "The timer is kept per parked vehicle (anyone standing at it), and short detection gaps no longer reset it."

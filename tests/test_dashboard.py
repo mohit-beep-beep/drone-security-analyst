@@ -5,6 +5,7 @@ Only test_upload_jobs_are_isolated runs the real pipeline (YOLO on a 2-second sy
 """
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -238,7 +239,8 @@ def test_summary_uses_selected_run_and_works_without_key(tmp_path, monkeypatch):
     b = RunData(make_run(tmp_path / "r", seconds=20, persons=False, start="12:00:00").dir)
     sa, sb = Analyst(a, cfg).summary(), Analyst(b, cfg).summary()
     assert sa["provider"] == sb["provider"] == "deterministic"
-    assert "B01" in sa["text"] and "B01" not in sb["text"] and "no alerts" in sb["text"]
+    assert "loitering" in sa["text"] and "loitering" not in sb["text"] and "no alerts" in sb["text"]
+    assert not re.search(r"\b[BT]0\d\b", sa["text"])  # internal rule codes are never shown to users
     assert os.path.exists(os.path.join(a.dir, "ai", "summary.json"))
     assert json.load(open(os.path.join(b.dir, "ai", "summary.json")))["text"] == sb["text"]  # cached per run
     assert Analyst(a, cfg).summary()["generated_at"] == sa["generated_at"]  # served from cache
@@ -254,7 +256,8 @@ def test_llm_failure_falls_back(rd, monkeypatch):
     s = an.summary(refresh=True)
     assert s["provider"] == "deterministic" and "llm_error" in s and s["text"]
     r = an.ask("Which alerts were generated?")
-    assert "offline analyst" in r["text"] and "B01" in r["text"]
+    assert "offline analyst" in r["text"] and "Loitering" in r["text"]
+    assert not re.search(r"\b[BT]0\d\b", r["text"].split("offline analyst.)")[-1])
 
 
 # ------------------------------------------------------------------ 5-7. upload validation

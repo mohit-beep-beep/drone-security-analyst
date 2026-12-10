@@ -9,38 +9,75 @@ import streamlit as st
 from service.analyst import vtime
 from service.runs import VEHICLES
 
+MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
+
+# NOTE: light console look (GitHub greys + olive accent + monospace labels). Do NOT shrink .block-container's top
+# padding below the header height: Streamlit's top bar is fixed and would cover the page title (the old 1.2rem did).
 CSS = """
 <style>
-.block-container {padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1500px;}
-h1, h2, h3 {letter-spacing: .2px;}
-.banner {border:1px solid #2A3644; background:#101820; color:#9FB3C8; padding:.45rem .8rem; border-radius:6px;
-         font-size:.82rem; letter-spacing:.08em; font-weight:600; margin-bottom:.6rem;}
-.banner b {color:#E8EEF5;}
-.kpi {border:1px solid #1F2933; border-radius:8px; padding:.55rem .75rem; background:#0F151C; height:100%;}
-.kpi .l {color:#7D8B99; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em;}
-.kpi .v {color:#E8EEF5; font-size:1.35rem; font-weight:600; line-height:1.4;}
-.kpi .s {color:#7D8B99; font-size:.75rem;}
+.block-container {padding-top: 4.6rem; padding-bottom: 2.5rem; max-width: 1440px;}
+h1, h2, h3, h4 {color:#1F2328; letter-spacing:-.01em;}
+header[data-testid="stHeader"] {background:#FFFFFF; border-bottom:1px solid #D0D7DE;}
+section[data-testid="stSidebar"] {border-right:1px solid #D0D7DE;}
+/* top navigation: plain text tabs, active one underlined (GitHub repo tabs) */
+header [data-testid="stTopNavLink"], header a[href] {border-radius:6px;}
+header [data-testid="stTopNavLink"] span, header a[href] span {font-size:.9rem; color:#1F2328;}
+header [data-testid="stTopNavLink"][aria-current="page"], header a[aria-current="page"]
+    {box-shadow: inset 0 -2px 0 #4B5B2A; border-radius:0;}
+header [data-testid="stTopNavLink"][aria-current="page"] span, header a[aria-current="page"] span {font-weight:600;}
+
+.brand {font-family:{MONO}; font-size:.72rem; letter-spacing:.14em; color:#59636E; text-transform:uppercase;}
+.brand-name {font-size:1.05rem; font-weight:600; color:#1F2328; margin:.1rem 0 .2rem 0;}
+.kicker {font-family:{MONO}; font-size:.7rem; letter-spacing:.14em; color:#59636E; text-transform:uppercase;
+         margin-bottom:.1rem;}
+.ptitle {font-size:1.55rem; font-weight:600; color:#1F2328; margin:0 0 .5rem 0; line-height:1.25;}
+.banner {display:flex; gap:.75rem; align-items:center; border:1px solid #D0D7DE; border-left:4px solid #4B5B2A;
+         background:#F6F8FA; color:#59636E; padding:.4rem .75rem; border-radius:6px; font-family:{MONO};
+         font-size:.74rem; letter-spacing:.06em; margin-bottom:.9rem; flex-wrap:wrap;}
+.banner b {color:#1F2328; letter-spacing:.1em;}
+.section {font-family:{MONO}; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:#59636E;
+          border-bottom:1px solid #D8DEE4; padding-bottom:.3rem; margin:1.1rem 0 .6rem 0;}
+.kpi {border:1px solid #D0D7DE; border-radius:6px; padding:.6rem .8rem; background:#FFFFFF; height:100%;}
+.kpi .l {color:#59636E; font-family:{MONO}; font-size:.66rem; text-transform:uppercase; letter-spacing:.12em;}
+.kpi .v {color:#1F2328; font-size:1.4rem; font-weight:600; line-height:1.45; font-variant-numeric:tabular-nums;}
+.kpi .s {color:#59636E; font-size:.76rem;}
+.kpi.good {border-top:3px solid #1A7F37;} .kpi.warn {border-top:3px solid #9A6700;} .kpi.bad {border-top:3px solid #CF222E;}
 .feed {font-size:.86rem;}
-.fi {border-left:3px solid #2A3644; padding:.35rem .6rem; margin:.25rem 0; background:#0F151C; border-radius:0 6px 6px 0;}
-.fi .t {color:#7D8B99; font-family:ui-monospace,Menlo,monospace; font-size:.78rem; margin-right:.4rem;}
-.fi .ty {color:#7D8B99; font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; margin-right:.35rem;}
-.fi.group {border-left-color:#4FA3FF;}
-.fi.vehicle {border-left-color:#B48EF0;}
-.fi.telemetry {border-left-color:#5C6B7A;}
-.fi.alert-high {border-left-color:#F05252; background:#1D1214;}
-.fi.alert-medium {border-left-color:#F2A93B; background:#1C1710;}
-.fi.alert-update {border-left-color:#5C6B7A; background:#0F151C; color:#9FB0C0;}
-.fi.alert-close {border-left-color:#3D8B6A; color:#9FB0C0;}
-.sev {display:inline-block; padding:0 .4rem; border-radius:4px; font-size:.7rem; font-weight:700; letter-spacing:.05em;}
-.sev.high {background:#3A1518; color:#FF8A8A; border:1px solid #6B2228;}
-.sev.medium {background:#33260F; color:#F7C26B; border:1px solid #5E4616;}
-.sev.info {background:#14202C; color:#8FB8DE; border:1px solid #23384D;}
-.sev.closed {background:#10241B; color:#7FD1A8; border:1px solid #1F4A36;}
-.muted {color:#7D8B99; font-size:.8rem;}
-.live {color:#F05252; font-weight:700; font-size:.75rem; letter-spacing:.1em;}
-div[data-testid="stExpander"] details {border-color:#1F2933;}
+.fi {border:1px solid #D8DEE4; border-left:3px solid #8C959F; padding:.35rem .6rem; margin:.25rem 0; background:#FFFFFF;
+     border-radius:0 6px 6px 0; color:#1F2328;}
+.fi .t {color:#59636E; font-family:{MONO}; font-size:.76rem; margin-right:.45rem;}
+.fi .ty {color:#59636E; font-family:{MONO}; font-size:.66rem; text-transform:uppercase; letter-spacing:.1em;
+         margin-right:.4rem;}
+.fi.group {border-left-color:#0969DA;}
+.fi.vehicle {border-left-color:#8250DF;}
+.fi.telemetry {border-left-color:#8C959F;}
+.fi.alert-high {border-left-color:#CF222E; background:#FFF5F5;}
+.fi.alert-medium {border-left-color:#BF8700; background:#FFFBEB;}
+.fi.alert-update {border-left-color:#8C959F; background:#F6F8FA; color:#59636E;}
+.fi.alert-close {border-left-color:#1A7F37; background:#F6F8FA; color:#59636E;}
+.sev {display:inline-block; padding:0 .45rem; border-radius:2em; font-family:{MONO}; font-size:.66rem; font-weight:600;
+      letter-spacing:.08em; line-height:1.55rem; border:1px solid;}
+.sev.high {background:#FFEBE9; color:#CF222E; border-color:#FF8182;}
+.sev.medium {background:#FFF8C5; color:#9A6700; border-color:#D4A72C;}
+.sev.info {background:#F6F8FA; color:#59636E; border-color:#D0D7DE;}
+.sev.closed {background:#DAFBE1; color:#1A7F37; border-color:#4AC26B;}
+.muted {color:#59636E; font-size:.8rem;}
+.mono {font-family:{MONO};}
+.live {color:#CF222E; font-family:{MONO}; font-weight:600; font-size:.72rem; letter-spacing:.12em;}
+.paused {color:#59636E; font-family:{MONO}; font-weight:600; font-size:.72rem; letter-spacing:.12em;}
+.delta {display:grid; grid-template-columns: 1fr auto auto auto; gap:.2rem 1rem; align-items:baseline;}
+.story {border:1px solid #D0D7DE; border-radius:6px; background:#FFFFFF; padding:.75rem .9rem; height:100%;}
+.story .n {font-family:{MONO}; font-size:.66rem; letter-spacing:.12em; color:#59636E; text-transform:uppercase;}
+.story .h {font-weight:600; color:#1F2328; margin:.15rem 0 .45rem 0;}
+.story .ba {font-size:1.25rem; font-weight:600; font-variant-numeric:tabular-nums; color:#1F2328;}
+.story .ba .b {color:#8C959F; text-decoration:line-through; font-weight:500; margin-right:.35rem;}
+.story .ba .arrow {color:#8C959F; margin:0 .35rem;}
+.story .ba .a {color:#1A7F37;}
+.story .w {font-size:.8rem; color:#59636E; margin-top:.4rem;}
+div[data-testid="stExpander"] details {border-color:#D0D7DE;}
+div[data-testid="stChatMessage"] {background:#F6F8FA; border:1px solid #D8DEE4;}
 </style>
-"""
+""".replace("{MONO}", MONO)
 
 PERSON_BGR, VEHICLE_BGR, HILITE_BGR = (255, 200, 80), (240, 140, 180), (80, 80, 255)
 
@@ -49,16 +86,29 @@ def style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def banner(text, sub=""):
-    st.markdown(f'<div class="banner"><b>{html.escape(text)}</b>{"  ·  " + html.escape(sub) if sub else ""}</div>',
-                unsafe_allow_html=True)
+def banner(text, *subs):
+    parts = "".join(f"<span>/ {html.escape(s)}</span>" for s in subs if s)
+    st.markdown(f'<div class="banner"><b>{html.escape(text)}</b>{parts}</div>', unsafe_allow_html=True)
+
+
+def page_title(title, kicker=""):
+    st.markdown((f'<div class="kicker">{html.escape(kicker)}</div>' if kicker else "")
+                + f'<div class="ptitle">{html.escape(title)}</div>', unsafe_allow_html=True)
+
+
+def section(text):
+    st.markdown(f'<div class="section">{html.escape(text)}</div>', unsafe_allow_html=True)
 
 
 def kpis(items, cols=None):
+    """items: (label, value, sub) or (label, value, sub, tone) with tone in good / warn / bad."""
     cols = st.columns(cols or len(items))
-    for c, (label, value, sub) in zip(cols, items):
-        c.markdown(f'<div class="kpi"><div class="l">{html.escape(label)}</div><div class="v">{html.escape(str(value))}'
-                   f'</div><div class="s">{html.escape(sub or "")}</div></div>', unsafe_allow_html=True)
+    for c, it in zip(cols, items):
+        label, value, sub = it[:3]
+        tone = it[3] if len(it) > 3 else ""
+        c.markdown(f'<div class="kpi {tone}"><div class="l">{html.escape(label)}</div><div class="v">'
+                   f'{html.escape(str(value))}</div><div class="s">{html.escape(sub or "")}</div></div>',
+                   unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False, max_entries=600)
@@ -99,24 +149,24 @@ def feed_html(items, limit=40, newest_first=True):
         if i["kind"] == "event":
             cls = ("group" if i.get("class_name") == "group" else "telemetry" if i["event_type"] == "telemetry"
                    else "vehicle" if i.get("class_name") in VEHICLES else "")
-            ident = (f' <span class="muted">stitched id #{i["identity"]}</span>'
+            ident = (f' <span class="muted">same object as #{i["identity"]}</span>'
                      if i.get("identity") and i["identity"] != i.get("track_id") else "")
             out.append(f'<div class="fi {cls}">{t}<span class="ty">{html.escape(i["event_type"].replace("_", " "))}'
                        f'</span>{html.escape(i["message"])}{ident}</div>')
         elif i["kind"] == "alert_new":
             out.append(f'<div class="fi alert-{i["severity"]}">{t}<span class="sev {i["severity"]}">'
-                       f'{i["severity"].upper()}</span> <b>{i["rule_id"]} {html.escape(i["title"])}</b> · alert '
-                       f'#{i["alert_id"]}<br>{html.escape(i["message"])}. <span class="muted">Evidence: frames '
-                       f'{", ".join(map(str, i["evidence"][:6]))}</span></div>')
+                       f'{i["severity"].upper()}</span> <b>{html.escape(i["title"])}</b> '
+                       f'<span class="muted">alert #{i["alert_id"]}</span><br>{html.escape(i["message"])}.</div>')
         elif i["kind"] == "alert_update":
-            out.append(f'<div class="fi alert-update">{t}↻ alert #{i["alert_id"]} {i["rule_id"]} updated: same '
-                       f'episode, now {len(i["track_list"])} track id(s) ({html.escape(i.get("region") or "")})</div>')
+            out.append(f'<div class="fi alert-update">{t}<span class="ty">update</span>Alert #{i["alert_id"]} '
+                       f'({html.escape(i.get("title") or "")}): same incident, now {len(i["track_list"])} '
+                       f'tracked object(s)</div>')
         elif i["kind"] == "alert_close":
-            out.append(f'<div class="fi alert-close">{t}✓ alert #{i["alert_id"]} {i["rule_id"]} episode closed '
-                       f'(condition no longer observed)</div>')
+            out.append(f'<div class="fi alert-close">{t}<span class="ty">closed</span>Alert #{i["alert_id"]} '
+                       f'({html.escape(i.get("title") or "")}): no longer observed</div>')
         elif i["kind"] == "alert_end":
-            out.append(f'<div class="fi alert-update">{t}■ alert #{i["alert_id"]} {i["rule_id"]} still active when '
-                       f'the footage ended</div>')
+            out.append(f'<div class="fi alert-update">{t}<span class="ty">open</span>Alert #{i["alert_id"]} '
+                       f'({html.escape(i.get("title") or "")}): still active when the footage ended</div>')
     return '<div class="feed">' + "".join(out) + "</div>" if out else '<div class="muted">No activity yet.</div>'
 
 

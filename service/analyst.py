@@ -25,7 +25,9 @@ knowledge. Rules:
 - Proximity does not prove interaction; colour does not establish vehicle identity; tracker ids may switch,
   so one person can have several track ids (an 'identity' groups them, but is itself an estimate).
 - Quote times as video time (mm:ss) and the simulated clock (HH:MM:SS) when available.
-- Keep answers short: a few sentences or a compact list. Mention alert ids / frame ids as evidence."""
+- Keep answers short: a few sentences or a compact list. Mention alert ids / frame ids as evidence.
+- Name rules by their title (e.g. "Loitering", "After-hours presence"), never by internal codes such as B01 or T02.
+- Do not mention tool or function names."""
 
 
 def vtime(ts):
@@ -336,7 +338,7 @@ class Analyst:
         for a in alerts:
             by_rule.setdefault(a["rule_id"], []).append(a)
         if alerts:
-            parts = [f"{len(v)}× {k} {RULE_INFO.get(k, (k,))[0].lower()} (first at {v[0]['first']['clock']}, "
+            parts = [f"{len(v)}× {RULE_INFO.get(k, (k,))[0].lower()} (first at {v[0]['first']['clock']}, "
                      f"video {v[0]['first']['video']})" for k, v in sorted(by_rule.items())]
             alert_txt = f"The rule engine raised {len(alerts)} alert(s): " + "; ".join(parts) + "."
         else:
@@ -344,7 +346,7 @@ class Analyst:
         behav = [a for a in alerts if a["rule_id"] in ("B01", "B03", "B04", "B05", "B06")]
         if behav:
             review = ("Human review suggested for potentially suspicious activity: " + "; ".join(
-                f"alert #{a['alert_id']} {a['rule_id']} at {a['first']['clock']} ({a['region']})" for a in behav[:5])
+                f"alert #{a['alert_id']} ({a['title'].lower()}) at {a['first']['clock']}, {a['region']}" for a in behav[:5])
                 + ".")
             needs = True
         elif alerts:
@@ -387,7 +389,7 @@ class Analyst:
                  "observed_facts (list of short strings, each directly supported by the data), interpretation "
                  "(string, cautious), needs_review (bool), review_reason (string)."]
         for a, fid, p in imgs:
-            parts.append(f"Evidence keyframe: frame {fid} for alert #{a['alert_id']} {a['rule_id']} at "
+            parts.append(f"Evidence keyframe: frame {fid} for alert #{a['alert_id']} ({a['title']}) at "
                          f"{a['first']['clock']}.")
             with open(p, "rb") as f:
                 parts.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
@@ -486,7 +488,7 @@ class Analyst:
             else:
                 aids.append(a["alert_id"])
                 ev += a["evidence_frames"]
-                out.append(f"Alert #{a['alert_id']} — {a['rule_id']} {a['title']} ({a['severity']}), "
+                out.append(f"Alert #{a['alert_id']} — {a['title']} ({a['severity']}), "
                            f"{a['first']['clock']}–{a['last']['clock']} (video {a['first']['video']}–"
                            f"{a['last']['video']}), {a['region']}. {a['message']}. Rule: {a['rule_logic']} "
                            f"Evidence frames: {', '.join(map(str, a['evidence_frames']))}.")
@@ -495,9 +497,9 @@ class Analyst:
             al = t.list_alerts(rid)
             info = t.explain_rule(rid)
             if not al:
-                out.append(f"No {rid} ({info.get('title', '')}) alerts in this run. Rule: {info.get('logic', '')}")
+                out.append(f"No {info.get('title', '').lower()} alerts in this run. Rule: {info.get('logic', '')}")
             else:
-                out.append(f"{len(al)} {rid} alert(s) — {info['title']}. Rule: {info['logic']}")
+                out.append(f"{len(al)} {info['title'].lower()} alert(s). Rule: {info['logic']}")
                 for a in al:
                     aids.append(a["alert_id"])
                     ev += a["evidence_frames"][:2]
@@ -505,7 +507,7 @@ class Analyst:
                                f"{a['first']['video']}), {a['region']}: {a['message']}.")
             if rid == "B03" or "near" in ql:
                 f = t.search_frames(near_vehicle=True, limit=1)
-                out.append(f"Frame index: {f['matching_frames']} indexed frames show a person within B03 reach of a "
+                out.append(f"Frame index: {f['matching_frames']} indexed frames show a person within reach of a "
                            f"vehicle ({f['with_images']} with stored images). Proximity alone does not show "
                            "interaction with the vehicle.")
         elif m_track:
@@ -544,8 +546,8 @@ class Analyst:
             out.append(f"{len(al)} alert(s) from the rule engine:" if al else "No alerts in this run.")
             for a in al:
                 aids.append(a["alert_id"])
-                out.append(f"• #{a['alert_id']} {a['severity'].upper()} {a['rule_id']} {a['title']} at "
-                           f"{a['first']['clock']} (video {a['first']['video']}), {a['region']}"
+                out.append(f"• #{a['alert_id']} {a['severity'].upper()} {a['title']} at "
+                           f"{a['first']['clock']} (video {a['first']['video']})" + (f", {a['region']}" if a["region"] else "")
                            + (f", {a['updates']} updates" if a["updates"] else ""))
         elif any(w in ql for w in ("battery", "signal", "telemetry", "drone health", "link")):
             s = t.telemetry_summary()

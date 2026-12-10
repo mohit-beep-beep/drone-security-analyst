@@ -9,7 +9,7 @@ import time
 
 import streamlit as st
 
-st.set_page_config(page_title="Drone Security Analyst", page_icon="🛰️", layout="wide",
+st.set_page_config(page_title="Drone Security Analyst", page_icon=":material/radar:", layout="wide",
                    initial_sidebar_state="expanded")
 
 from dashboard import ui, views  # noqa: E402
@@ -95,9 +95,13 @@ if "_mode_next" in ss:  # pages ask for a mode switch through this flag (the rad
 
 # ---- sidebar ----
 with st.sidebar:
-    st.markdown("## 🛰️ Drone Security Analyst")
-    st.caption("Docked drone · fixed camera · behaviour-based alerts")
-    mode = st.radio("Mode", ["Demo replay", "Analyse your own video"], key="mode")
+    st.markdown('<div class="brand">Property watch · docked drone</div>'
+                '<div class="brand-name">Drone Security Analyst</div>', unsafe_allow_html=True)
+    st.caption("Fixed camera. Alerts are raised on observed behaviour.")
+    def _on_mode():  # NOTE: land on the new source's main page (demo hides the upload page from the top bar)
+        ss["goto_overview"] = ss["mode"] == "Demo replay"
+        ss["goto_upload"] = ss["mode"] != "Demo replay"
+    mode = st.radio("Source", ["Demo replay", "Analyse your own video"], key="mode", on_change=_on_mode)
     ctx = dict(cfg=cfg, jm=jm, rd=None, mode="demo" if mode == "Demo replay" else "upload", label="")
     if ctx["mode"] == "demo":
         runs = demo_runs()
@@ -110,8 +114,7 @@ with st.sidebar:
             r = runs[i]
             ctx["rd"] = run_data(r["dir"], os.path.getmtime(os.path.join(r["dir"], "run.json")))
             ctx["label"] = r["video"]
-            st.caption(f"Precomputed run `{r['run_id']}` (verified: completed, db + frame index present). "
-                       "No inference runs when you open the demo.")
+            st.caption("Precomputed analysis of a sample video. Nothing is re-processed when you open it.")
     else:
         rid = ss.get("upload_run")
         if rid:
@@ -125,32 +128,35 @@ with st.sidebar:
                     vp = ctx["rd"].meta.get("video", {}).get("path")
                     ctx["video_path"] = vp if vp and os.path.exists(abspath(vp)) else None
         if ctx["rd"]:
-            st.caption(f"Showing your upload `{ctx['label']}` (run `{ctx['rd'].run_id}`).")
+            st.caption(f"Showing results for `{ctx['label']}`.")
         else:
-            st.caption("Upload a clip on the Upload page; results appear here when the analysis completes.")
+            st.caption("Upload a short MP4. Results open here when the analysis finishes.")
     st.divider()
     an_key = any(os.environ.get(k) for k in cfg["llm"]["api_key_env"])
-    st.caption(f"AI analyst: {'Gemini · ' + cfg['llm']['model'] if an_key else 'offline (no API key set)'}")
-    st.caption("Alerts are produced by fixed rules; the AI only reads and summarises them.")
+    st.caption(f"AI analyst: {'Gemini' if an_key else 'offline mode'}")
 
 ss["ctx"] = ctx
 
-# NOTE: the upload page is registered in both modes, so a refreshed /upload?job=... URL always resolves
-pages = [st.Page(views.upload, title="Analyse your video" if ctx["mode"] == "demo" else "Upload & progress",
-                 icon="⬆️", url_path="upload", default=ctx["rd"] is None)]
+# NOTE: the upload page is registered in both modes, so a refreshed /upload?job=... URL always resolves. In demo
+# mode it is hidden from the top bar: the sidebar's "Analyse your own video" is the single entry point.
+up_visible = ctx["mode"] == "upload"
+upload_page = st.Page(views.upload, title="Upload", url_path="upload", default=ctx["rd"] is None,
+                      visibility="visible" if up_visible else "hidden")
+pages = [upload_page]
 if ctx["rd"] is not None:
-    ss["overview_page"] = st.Page(views.overview, title="Overview", icon="🖥️", url_path="overview", default=True)
-    pages = ([] if ctx["mode"] == "demo" else pages) + [
+    ss["overview_page"] = st.Page(views.overview, title="Overview", url_path="overview", default=True)
+    results = [
         ss["overview_page"],
-        st.Page(views.logs, title="Activity Logs", icon="📜", url_path="logs"),
-        st.Page(views.alerts, title="Security Alerts", icon="🚨", url_path="alerts"),
-        st.Page(views.frames, title="Frame Explorer", icon="🗂️", url_path="frames"),
-        st.Page(views.analyst, title="AI Analyst", icon="🤖", url_path="analyst"),
-        st.Page(views.evaluation, title="Model Evaluation", icon="📊", url_path="evaluation"),
+        st.Page(views.logs, title="Activity Log", url_path="logs"),
+        st.Page(views.alerts, title="Alerts", url_path="alerts"),
+        st.Page(views.frames, title="Frame Explorer", url_path="frames"),
+        st.Page(views.analyst, title="AI Analyst", url_path="analyst"),
+        st.Page(views.evaluation, title="Evaluation", url_path="evaluation"),
     ]
-    if ctx["mode"] == "demo":
-        pages.append(st.Page(views.upload, title="Analyse your video", icon="⬆️", url_path="upload"))
+    pages = (pages + results) if up_visible else (results + pages)
 nav = st.navigation(pages, position="top")
+if ss.pop("goto_upload", False) and ctx["rd"] is not None:
+    st.switch_page(upload_page)
 if ss.pop("goto_overview", False) and ss.get("overview_page") is not None and ctx["rd"] is not None:
     st.switch_page(ss["overview_page"])
 nav.run()

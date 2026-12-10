@@ -7,6 +7,7 @@ import bisect
 import functools
 import json
 import os
+import re
 import sqlite3
 
 import yaml
@@ -30,6 +31,23 @@ RULE_INFO = {  # title + plain-language logic; thresholds are filled from the ru
     "T01": ("Drone low battery", "Battery below {battery_min}%."),
     "T02": ("Drone link degraded", "Signal below {signal_min}%."),
 }
+
+
+def rule_title(rule_id):
+    return RULE_INFO.get(rule_id, (rule_id, ""))[0]
+
+
+def plain_rules(text):
+    """Replace internal rule codes (B01, T02, ...) with their plain names for display.
+    NOTE: the codes stay in the database, config and evaluation files; users only ever see names."""
+    if not text:
+        return text
+    for rid, (title, _) in RULE_INFO.items():
+        t = re.escape(title)
+        text = re.sub(rf"\s*\(\s*{rid}\s*\)", "", text)                       # "Loitering (B01)"
+        text = re.sub(rf"\b{rid}\b\s*[:·—–-]?\s*(?=\(?{t})", "", text, flags=re.I)  # "B01 Loitering", "B01 (Loitering)"
+        text = re.sub(rf"\b{rid}\b", title.lower(), text)                         # bare "B01"
+    return text
 
 
 def load_app_config(path=None):

@@ -402,3 +402,16 @@ the Gemini path is untested against the live API (no key here). Its failure path
 - Upload jobs failed on Streamlit Cloud: `ModuleNotFoundError: No module named 'lap'`. ByteTrack needs `lap`, which
   ultralytics only auto-installs at runtime (worked locally, not on the cloud). Pinned `lap==0.5.14`. Verified in a
   fresh venv built only from requirements.txt with YOLO_AUTOINSTALL=False: full pipeline on an MPEG-4 clip + 91 tests pass.
+
+## Dashboard redesign: light theme, plain language (Dec 10)
+- Theme: light "intelligence console" (white surfaces, GitHub greys and borders, olive accent, monospace labels).
+  Top nav is plain text; no emoji anywhere.
+- Bug: the page title was hidden under Streamlit's fixed top bar (most visible after picking "Analyse your own video"
+  in the sidebar). Cause: my CSS set `.block-container` top padding to 1.2rem, below the header height. Now 4.6rem.
+- The duplicate "Analyse your video" top-bar entry is gone. In demo mode the upload page stays registered but hidden, so
+  `/upload?job=...` links still resolve. Switching the sidebar source jumps to that source's main page.
+- Internal rule codes (B01, T02, ...) are never shown. `service.runs.plain_rules` maps them to names for summaries and
+  chat answers, including cached ones; Gemini is also told to use names. Tool-call traces under answers were removed.
+- Evaluation page: four before → after cards (alerts 55 → 12, IDs for 7 people 71 → 18, loitering 22 s late → on time,
+  person at the parked car missed → found), a five-number scorecard and the known weak spots. The full tables are in
+  one folded expander. Before-values live in config/eval_history.yaml (earlier runs, see above).

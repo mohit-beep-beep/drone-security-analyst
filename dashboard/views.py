@@ -9,7 +9,7 @@ import streamlit as st
 from dashboard import ui
 from dashboard.replay import ReplayClock, visible
 from service.analyst import Analyst, vtime
-from service.runs import RULE_INFO, VEHICLES
+from service.runs import VEHICLES, plain_rules, rule_title
 
 
 def _ctx():
@@ -21,13 +21,13 @@ def _feed(run_dir, _rd):
     return _rd.feed()
 
 
-def _hdr(title):
+def _hdr(title, kicker=""):
     c = _ctx()
-    st.markdown(f"### {title}")
+    ui.page_title(title, kicker)
     if c["mode"] == "demo":
-        ui.banner("DEMO REPLAY — PRECOMPUTED ANALYSIS", f"{c['label']} · run {c['rd'].run_id}")
+        ui.banner("DEMO REPLAY — PRECOMPUTED ANALYSIS", c["label"], f"run {c['rd'].run_id}")
     else:
-        ui.banner("UPLOADED VIDEO — OFFLINE ANALYSIS", f"{c['label']} · run {c['rd'].run_id}")
+        ui.banner("UPLOADED VIDEO — OFFLINE ANALYSIS", c["label"], f"run {c['rd'].run_id}")
 
 
 def _parse_t(s):
@@ -46,39 +46,32 @@ def _parse_t(s):
 def overview():
     c = _ctx()
     rd = c["rd"]
-    _hdr("Overview")
+    _hdr("Overview", "Situation summary")
     o = rd.overview()
     tel = o["telemetry_last"] or {}
     tsrc = o["telemetry_source"]
+    high = sum(a["severity"] == "high" for a in rd_alerts(rd))
     ui.kpis([
-        ("Camera", "Fixed · docked", f"{o['video']}"),
-        ("Monitoring", "Replay" if c["mode"] == "demo" else "Analysed", f"mode: {'demo' if c['mode'] == 'demo' else 'upload'}"),
-        ("Duration", vtime(o["duration_s"]), f"{o['resolution']} · sim start {o['sim_start']}"),
-        ("Persons", o["person_identities"], f"identities · {o['person_tracks']} raw tracks"),
-        ("Vehicles", o["vehicle_identities"], f"identities · {o['vehicle_tracks']} raw tracks"),
+        ("Footage", vtime(o["duration_s"]), f"{o['resolution']} · clock starts {o['sim_start']}"),
+        ("People", o["person_identities"], "distinct people (estimated)"),
+        ("Vehicles", o["vehicle_identities"], "distinct vehicles (estimated)"),
+        ("Log entries", o["events"], "meaningful observations"),
+        ("Alerts", o["alerts"], f"{high} high severity", "bad" if high else ("warn" if o["alerts"] else "good")),
+        ("Drone health", (tel.get("status") or "n/a").replace("_", " ").capitalize(),
+         f"{'simulated' if tsrc['source'] == 'simulated' else 'from CSV'} · battery ≥ {o['battery_min'] or 0:.0f}% "
+         f"· signal ≥ {o['signal_min'] or 0:.0f}%"),
     ])
-    st.write("")
-    ui.kpis([
-        ("Tracks", o["tracks"], f"{o['person_identities'] + o['vehicle_identities']} identities after stitching"),
-        ("Events", o["events"], "activity log entries"),
-        ("Alerts", o["alerts"], "from the rule engine"),
-        ("Indexed frames", o["frames_indexed"], f"@ {o['index_fps']} fps · {o['thumbnails']} with images"),
-        ("Drone telemetry", (tel.get("status") or "n/a").replace("_", " "),
-         f"{'SIMULATED' if tsrc['source'] == 'simulated' else 'uploaded CSV'} · battery min "
-         f"{o['battery_min'] or 0:.0f}% · signal min {o['signal_min'] or 0:.0f}%"),
-    ])
-    st.write("")
     if c.get("video_path"):
-        with st.expander("Uploaded video (browser player — not synchronised with the replay clock below)"):
+        with st.expander("Original video (separate player, not synced with the replay)"):
             st.video(c["video_path"])
+    ui.section("Replay monitor")
     _monitor(rd, c)
-    st.divider()
-    left, right = st.columns([3, 2])
+    left, right = st.columns([3, 2], gap="large")
     with left:
-        st.markdown("#### AI video summary")
+        ui.section("AI summary")
         _summary_block(rd, c, key="ov")
     with right:
-        st.markdown("#### Recent evidence")
+        ui.section("Latest alert evidence")
         al = rd.alerts()
         frames = []
         for a in sorted(al, key=lambda a: -a["video_ts"]):
@@ -94,14 +87,14 @@ def _monitor(rd, c):
     feed = _feed(rd.dir, rd)
 
     b1, b2, b3, b4, b5 = st.columns([1, 1, 1, 1.4, 3])
-    if b1.button("▶ Start" if not clock.playing else "▶ Playing", width="stretch", type="primary",
-                 disabled=clock.playing):
+    if b1.button("Play" if not clock.playing else "Playing", icon=":material/play_arrow:", width="stretch",
+                 type="primary", disabled=clock.playing):
         clock.play()
         st.rerun()
-    if b2.button("⏸ Pause", width="stretch", disabled=not clock.playing):
+    if b2.button("Pause", icon=":material/pause:", width="stretch", disabled=not clock.playing):
         clock.pause()
         st.rerun()
-    if b3.button("⟲ Reset", width="stretch"):
+    if b3.button("Reset", icon=":material/replay:", width="stretch"):
         clock.reset()
         st.rerun()
     speeds = cfg.get("speeds", [1, 2, 4, 8])
@@ -109,10 +102,8 @@ def _monitor(rd, c):
                       format_func=lambda x: f"{x}× speed", label_visibility="collapsed", key=f"speed_{rd.run_id}")
     if sp != state["speed"]:
         clock.set_speed(sp)
-    b5.markdown('<div class="muted" style="padding-top:.5rem">The replay clock drives the frame, the feed and the '
-                'alerts together. Frames are the stored index thumbnails (every '
-                f'{3 / (rd.meta.get("model", {}).get("index_fps") or 5):.1f}s), not the original video stream.</div>',
-                unsafe_allow_html=True)
+    b5.markdown('<div class="muted" style="padding-top:.5rem">Frame, activity feed and alerts follow one clock. '
+                'The picture is the stored analysis frames, not the original video.</div>', unsafe_allow_html=True)
 
     def body():
         t = clock.now()
@@ -132,19 +123,21 @@ def _monitor(rd, c):
                 st.image(img, width="stretch")
             else:
                 st.info("No stored frame image for this moment.")
-            st.slider("Timeline (video seconds)", 0.0, float(round(dur, 1)), step=0.5, key=skey, on_change=on_scrub,
-                      format="%.1f s")
+            st.slider("Timeline (seconds into the video)", 0.0, float(round(dur, 1)), step=0.5, key=skey,
+                      on_change=on_scrub, format="%.1f s")
             sim = rd.overview()["sim_start"]
             from pipeline.video_source import fmt_clock, parse_clock
-            st.markdown(f'<span class="live">{"● REPLAYING" if clock.playing else "■ PAUSED"}</span> '
-                        f'<span class="muted">video {vtime(t)} / {vtime(dur)} · simulated clock '
-                        f'{fmt_clock(parse_clock(sim) + t)} · {state["speed"]:.0f}× · '
-                        f'red boxes = tracks in an active alert</span>', unsafe_allow_html=True)
+            st.markdown(f'<span class="{"live" if clock.playing else "paused"}">'
+                        f'{"● REPLAYING" if clock.playing else "PAUSED"}</span> '
+                        f'<span class="muted mono">{vtime(t)} / {vtime(dur)} · clock '
+                        f'{fmt_clock(parse_clock(sim) + t)} · {state["speed"]:.0f}×</span> '
+                        f'<span class="muted">· red boxes mark objects in an active alert</span>',
+                        unsafe_allow_html=True)
         with right:
             seen = visible(feed, t)
             n_alerts = sum(1 for i in seen if i["kind"] == "alert_new")
-            st.markdown(f"**Activity feed** <span class='muted'>· {len(seen)} entries · {n_alerts} alerts so far</span>",
-                        unsafe_allow_html=True)
+            st.markdown(f"<span class='kicker'>Activity feed</span> <span class='muted'>· {len(seen)} entries · "
+                        f"{n_alerts} alerts so far</span>", unsafe_allow_html=True)
             with st.container(height=460, border=False):
                 st.markdown(ui.feed_html(seen, cfg.get("feed_items", 40)), unsafe_allow_html=True)
         if not clock.playing and t >= dur and state.get("was_playing"):
@@ -166,24 +159,25 @@ def rd_alerts(rd):
 def _summary_block(rd, c, key):
     an = Analyst(rd, c["cfg"])
     s = an.cached_summary()
-    cols = st.columns([1, 1, 3])
-    gen = cols[0].button("Generate summary" if not s else "Regenerate", key=f"gen_{key}")
-    cols[2].markdown(f'<div class="muted" style="padding-top:.5rem">Provider: {html.escape(an.provider)}</div>',
-                     unsafe_allow_html=True)
+    cols = st.columns([1, 3])
+    gen = cols[0].button("Generate summary" if not s else "Regenerate", icon=":material/refresh:", key=f"gen_{key}")
+    cols[1].markdown(f'<div class="muted" style="padding-top:.5rem">Written by '
+                     f'{"Gemini" if an.provider.startswith("gemini") else "the offline analyst"} from this run\'s '
+                     f'logs and alerts</div>', unsafe_allow_html=True)
     # NOTE: a summary cached by the offline analyst is replaced once an API key is configured; a failed LLM attempt
     # is cached with llm_error, so it is not retried on every rerun (use Regenerate)
     stale = bool(s) and bool(an.key) and not s.get("provider", "").startswith("gemini") and not s.get("llm_error")
     if gen or not s or stale:
         with st.spinner("Summarising from the run's events, alerts and up to 3 evidence keyframes…"):
             s = an.summary(refresh=bool(gen))
-    st.markdown(s["text"])
-    with st.expander("Observed facts vs interpretation", expanded=False):
-        st.markdown("**Observed (from the database)**")
+    st.markdown(plain_rules(s["text"]))
+    with st.expander("Facts vs interpretation", expanded=False):
+        st.markdown("**Observed**")
         for x in s.get("observed", []):
-            st.markdown(f"- {x}")
-        st.markdown(f"**Interpretation** — {s.get('interpretation', '')}")
+            st.markdown(f"- {plain_rules(x)}")
+        st.markdown(f"**Interpretation** — {plain_rules(s.get('interpretation', ''))}")
         st.markdown(f"**Human review** — {'recommended' if s.get('needs_review') else 'not required'}: "
-                    f"{s.get('review', '')}")
+                    f"{plain_rules(s.get('review', ''))}")
         st.caption(f"generated {s.get('generated_at', '')} by {s.get('provider')}"
                    + (f" ({s['model']})" if s.get("model") else "")
                    + (f" · LLM error, fell back: {s['llm_error']}" if s.get("llm_error") else ""))
@@ -193,9 +187,8 @@ def _summary_block(rd, c, key):
 def logs():
     c = _ctx()
     rd = c["rd"]
-    _hdr("Activity Logs")
-    st.caption("Meaningful observations written by the pipeline (state changes, groups, telemetry), not raw "
-               "detections. Alerts are listed on the Security Alerts page and interleaved here when selected.")
+    _hdr("Activity Log", "Chronological record")
+    st.caption("What the camera saw, written once per change (arrivals, departures, stops, groups, drone health).")
     ev_types = rd.event_types()
     classes = [x for x in ["person", "car", "truck", "bus", "motorcycle", "bicycle", "group"]
                if x in set(rd.classes()) | {"group"}]
@@ -234,14 +227,15 @@ def logs():
     pg = st.number_input("Page", 1, pages, 1, key="lg_pg") if pages > 1 else 1
     for i in items[(pg - 1) * per: pg * per]:
         if i["kind"] == "alert":
-            label = f"🚨 {i['sim_time']} · {vtime(i['video_ts'])} · {i['severity'].upper()} {i['rule_id']} — {i['message']}"
-            with st.expander(label):
-                st.markdown(f"Alert #{i['alert_id']} · {i['title']} · {i['explanation']}")
+            label = (f"{i['sim_time']} · {vtime(i['video_ts'])} · ALERT ({i['severity']}) {i['title']} — "
+                     f"{i['message']}")
+            with st.expander(label, icon=":material/warning:"):
+                st.markdown(f"Alert #{i['alert_id']} · {i['explanation']}")
                 ui.evidence_strip(rd, i["evidence"], i["track_list"], key=f"lga{i['alert_id']}", n=3)
             continue
         who = ""
         if i["track_id"] is not None:
-            who = f" · track #{i['track_id']}" + (f" (stitched id #{i['identity']})" if i["identity"] != i["track_id"] else "")
+            who = f" · track #{i['track_id']}" + (f" (same object as #{i['identity']})" if i["identity"] != i["track_id"] else "")
         label = f"{i['sim_time']} · {vtime(i['video_ts'])} · {i['event_type'].replace('_', ' ')} — {i['message']}"
         with st.expander(label):
             st.markdown(f"**Type** `{i['event_type']}` · **class** {i['class_name'] or '—'}{who} · **region** "
@@ -261,26 +255,24 @@ def logs():
 def alerts():
     c = _ctx()
     rd = c["rd"]
-    _hdr("Security Alerts")
+    _hdr("Alerts", "Flagged behaviour")
     al = rd_alerts(rd)
     beh = [a for a in al if a["rule_id"].startswith("B")]
     dev = [a for a in al if a["rule_id"].startswith("T")]
-    ui.kpis([("Potentially suspicious activity", len(beh), "behaviour-rule alerts"),
-             ("Episodes closed", sum(a["state"] == "closed" for a in al), "condition no longer observed"),
-             ("Still active at end", sum(a["state"] == "open" for a in al), "open when footage ended"),
-             ("Evidence updates merged", sum(a["n_updates"] or 0 for a in al), "kept in one alert per episode"),
-             ("Drone health alerts", len(dev), "telemetry rules")])
-    st.caption("Alerts come only from the deterministic rule engine (config/rules.yaml). Wording describes "
-               "observable behaviour; it does not assert intent. One card per episode: later observations update "
-               "the same alert instead of creating duplicates.")
+    n_high = sum(a["severity"] == "high" for a in beh)
+    ui.kpis([("Behaviour alerts", len(beh), f"{n_high} high severity", "bad" if n_high else ("warn" if beh else "good")),
+             ("Resolved", sum(a["state"] == "closed" for a in al), "no longer observed"),
+             ("Still active", sum(a["state"] == "open" for a in al), "when the footage ended"),
+             ("Drone health", len(dev), "battery / signal alerts", "warn" if dev else "good")])
+    st.caption("Each card is one incident; later sightings update it rather than adding duplicates.")
     rules = sorted({a["rule_id"] for a in al})
     f1, f2 = st.columns([3, 1])
-    pick = f1.multiselect("Rule", rules, format_func=lambda r: f"{r} · {RULE_INFO.get(r, (r,))[0]}", key="al_rule")
+    pick = f1.multiselect("Alert type", rules, format_func=rule_title, key="al_rule")
     sev = f2.multiselect("Severity", ["high", "medium"], key="al_sev")
     shown = [a for a in al if (not pick or a["rule_id"] in pick) and (not sev or a["severity"] in sev)]
-    tabs = st.tabs([f"Potential security incidents ({sum(a['rule_id'].startswith('B') for a in shown)})",
+    tabs = st.tabs([f"Behaviour ({sum(a['rule_id'].startswith('B') for a in shown)})",
                     f"Drone health ({sum(a['rule_id'].startswith('T') for a in shown)})",
-                    "Unconfirmed observations"])
+                    "Unconfirmed"])
     with tabs[0]:
         for a in [a for a in shown if a["rule_id"].startswith("B")]:
             _alert_card(rd, a)
@@ -292,8 +284,7 @@ def alerts():
         if not any(a["rule_id"].startswith("T") for a in shown):
             st.info("No drone-health alerts.")
     with tabs[2]:
-        st.caption("Observations that are deliberately NOT alerts: returning-vehicle candidates (similar class + "
-                   "colour is not identity) and identity re-links after a tracker id switch (heuristic).")
+        st.caption("Noted but not alerted: possible returning vehicles and possible same-person re-sightings.")
         rows = rd.events(event_types=["returned", "relinked"])
         if not rows:
             st.info("None in this run.")
@@ -306,29 +297,27 @@ def alerts():
 def _alert_card(rd, a):
     with st.container(border=True):
         h1, h2 = st.columns([5, 2])
-        h1.markdown(f"{ui.sev_badge(a['severity'])} &nbsp;<b>{a['rule_id']} · {html.escape(a['title'])}</b> "
-                    f"<span class='muted'>alert #{a['alert_id']}</span><br>{html.escape(a['message'])}",
+        h1.markdown(f"{ui.sev_badge(a['severity'])} &nbsp;<b>{html.escape(a['title'])}</b> "
+                    f"<span class='muted mono'>#{a['alert_id']}</span><br>{html.escape(a['message'])}",
                     unsafe_allow_html=True)
         state = ("closed" if a["state"] == "closed" else "info")
-        h2.markdown(f"<div style='text-align:right'>{ui.sev_badge(state) if a['state'] == 'closed' else ui.sev_badge('info')}"
-                    f" <span class='muted'>{'episode closed' if a['state'] == 'closed' else 'active at end of footage'}"
-                    f"</span></div>", unsafe_allow_html=True)
-        m = st.columns(5)
-        m[0].markdown(f"<div class='muted'>First detected</div>{a['sim_time']} · {vtime(a['video_ts'])}",
-                      unsafe_allow_html=True)
+        h2.markdown(f"<div style='text-align:right'><span class='sev {state}'>"
+                    f"{'RESOLVED' if a['state'] == 'closed' else 'ACTIVE AT END'}</span></div>", unsafe_allow_html=True)
+        m = st.columns(4)
+        m[0].markdown(f"<div class='kicker'>First seen</div><span class='mono'>{a['sim_time']}</span> "
+                      f"<span class='muted'>({vtime(a['video_ts'])})</span>", unsafe_allow_html=True)
         last = a["last_video_ts"] or a["video_ts"]
-        m[1].markdown(f"<div class='muted'>Last observed</div>{a['last_time'] or a['sim_time']} · {vtime(last)}",
-                      unsafe_allow_html=True)
-        m[2].markdown(f"<div class='muted'>Updates</div>{a['n_updates'] or 0} merged", unsafe_allow_html=True)
-        ids = ", ".join(f"#{t}" for t in a["track_list"]) or "—"
-        m[3].markdown(f"<div class='muted'>Tracks → stitched ids</div>{ids} → "
-                      f"{', '.join('#' + str(i) for i in a['identities']) or '—'}", unsafe_allow_html=True)
-        m[4].markdown(f"<div class='muted'>Region</div>{a['region'] or '—'}", unsafe_allow_html=True)
-        with st.expander("Evidence, rule and episode timeline"):
-            st.markdown(f"**Why it fired:** {a['explanation']} *(thresholds from this run's rules.yaml snapshot)*")
+        m[1].markdown(f"<div class='kicker'>Last seen</div><span class='mono'>{a['last_time'] or a['sim_time']}</span> "
+                      f"<span class='muted'>({vtime(last)})</span>", unsafe_allow_html=True)
+        n_obj = len(a["identities"]) or len(a["track_list"])
+        m[2].markdown(f"<div class='kicker'>Objects involved</div>{n_obj} "
+                      f"<span class='muted'>({a['n_updates'] or 0} updates)</span>", unsafe_allow_html=True)
+        m[3].markdown(f"<div class='kicker'>Area</div>{a['region'] or '—'}", unsafe_allow_html=True)
+        with st.expander("Evidence and timeline"):
+            st.markdown(f"**Why it fired:** {a['explanation']}")
             ui.evidence_strip(rd, a["evidence"], a["track_list"], key=f"al{a['alert_id']}")
             if a["history"]:
-                st.markdown("**Episode timeline** (the alert row keeps the latest state; each step is listed here)")
+                st.markdown("**Timeline**")
                 st.dataframe(pd.DataFrame([dict(step=u["action"], clock=u["sim_time"], video=vtime(u["video_ts"]),
                                                 tracks=", ".join(map(str, u["track_list"])),
                                                 evidence=", ".join(map(str, u["evidence"])))
@@ -340,7 +329,7 @@ PRESETS = {
     "All frames with trucks": dict(classes=["truck"]),
     "Person near a vehicle": dict(near_vehicle=True),
     "Between 01:00 and 02:00": dict(t0="01:00", t1="02:00"),
-    "Evidence for B03 alerts": dict(rule_id="B03"),
+    "Evidence: lingering near a vehicle": dict(rule_id="B03"),
     "Frames with cars": dict(classes=["car"]),
     "Group formations": dict(event_type="group_formed"),
 }
@@ -349,12 +338,10 @@ PRESETS = {
 def frames():
     c = _ctx()
     rd = c["rd"]
-    _hdr("Frame Explorer")
+    _hdr("Frame Explorer", "Search the frame index")
     o = rd.overview()
-    st.caption(f"Index coverage: {o['frames_indexed']} sampled frames at {o['index_fps']} fps carry metadata "
-               f"(timestamps, detections, track ids, boxes, events, alerts). Images are stored for "
-               f"{o['thumbnails']} of them (every few frames + every evidence frame, ≤480 px). The original video's "
-               f"other frames are not stored.")
+    st.caption(f"{o['frames_indexed']} frames indexed ({o['index_fps']} per second of video), {o['thumbnails']} with "
+               f"stored images. Pick a preset or filter below.")
     ss = st.session_state
     pc = st.columns(3)
     for k, (name, p) in enumerate(PRESETS.items()):
@@ -376,7 +363,8 @@ def frames():
         r2 = st.columns([1, 1, 1, 1])
         et = r2[0].selectbox("Event type", [""] + rd.event_types(), key="fx_et")
         rules = sorted({a["rule_id"] for a in rd_alerts(rd)})
-        rule = r2[1].selectbox("Alert rule (evidence frames)", [""] + rules, key="fx_rule")
+        rule = r2[1].selectbox("Alert evidence", [""] + rules, key="fx_rule",
+                               format_func=lambda r: rule_title(r) if r else "")
         near = r2[2].toggle("Person near vehicle", key="fx_near")
         img_only = r2[3].toggle("Only frames with images", value=True, key="fx_img")
     try:
@@ -433,20 +421,12 @@ EXAMPLES = ["What happened in this video?", "How many vehicles appeared?", "When
 def analyst():
     c = _ctx()
     rd = c["rd"]
-    _hdr("AI Analyst")
+    _hdr("AI Analyst", "Ask questions about this video")
     an = Analyst(rd, c["cfg"])
-    st.caption(f"Provider: {an.provider}. The analyst answers only from this run's database through an allowlist "
-               "of read-only query functions (no free SQL, no writes). It cannot create alerts.")
-    with st.expander("Gemini connection check"):
-        st.caption("Sends one tiny request (no run data) and shows Google's exact reply or error.")
-        if st.button("Test Gemini connection", key="gem_test"):
-            with st.spinner("Contacting Gemini…"):
-                ok, msg = an.test_connection()
-            (st.success if ok else st.error)(msg)
-    st.markdown("#### Video summary")
+    st.caption("Answers come only from this video's logs and alerts (read-only). The analyst cannot create alerts.")
+    ui.section("Summary")
     _summary_block(rd, c, key="an")
-    st.divider()
-    st.markdown("#### Ask about this run")
+    ui.section("Ask")
     hkey = f"chat_{rd.run_id}"
     hist = st.session_state.setdefault(hkey, [])
     ex = st.columns(4)
@@ -455,13 +435,10 @@ def analyst():
         if ex[k % 4].button(q, key=f"ex{k}", width="stretch"):
             clicked = q
     for m in hist:
-        with st.chat_message(m["role"]):
-            st.markdown(m["content"])
+        with st.chat_message(m["role"], avatar=":material/person:" if m["role"] == "user" else ":material/radar:"):
+            st.markdown(plain_rules(m["content"]) if m["role"] == "assistant" else m["content"])
             if m.get("evidence"):
                 ui.evidence_strip(rd, m["evidence"], key=f"ch{id(m)}", n=3)
-            if m.get("tools"):
-                st.caption("queries: " + "; ".join(f"{t['tool']}({', '.join(f'{k}={v}' for k, v in t['args'].items())})"
-                                                    for t in m["tools"]))
     q = st.chat_input("Ask about events, alerts, tracks, times…") or clicked
     if q:
         hist.append(dict(role="user", content=q))
@@ -473,98 +450,167 @@ def analyst():
     if hist and st.button("Clear conversation"):
         st.session_state[hkey] = []
         st.rerun()
+    with st.expander("Gemini connection check"):
+        st.caption("Sends one tiny request (no video data) and shows Google's reply or error.")
+        if st.button("Test connection", key="gem_test"):
+            with st.spinner("Contacting Gemini…"):
+                ok, msg = an.test_connection()
+            (st.success if ok else st.error)(msg)
 
 
 # =====================================================================================================  EVALUATION
+def _eval_history(video):
+    import yaml
+    from service.runs import ROOT
+    p = os.path.join(ROOT, "config", "eval_history.yaml")
+    if not os.path.exists(p):
+        return None
+    h = yaml.safe_load(open(p)) or {}
+    return h if h.get("video") == video else None
+
+
+def _rule_row(m, rule, reference_has):
+    for r in m.get("rules", []):
+        if r["rule"] == rule and reference_has in r["reference"] and r["system"].startswith("live"):
+            return r
+    return None
+
+
+def _late(ttd):
+    if ttd is None:
+        return "—"
+    return "on time" if ttd <= 1.0 else f"{ttd:.0f} s late"
+
+
+def _story(n, head, before, after, why, good=True):
+    a_cls = "a" if good else ""
+    return (f'<div class="story"><div class="n">{html.escape(n)}</div><div class="h">{html.escape(head)}</div>'
+            f'<div class="ba"><span class="b">{html.escape(before)}</span><span class="arrow">→</span>'
+            f'<span class="{a_cls}">{html.escape(after)}</span></div><div class="w">{html.escape(why)}</div></div>')
+
+
 def evaluation():
     c = _ctx()
     rd = c["rd"]
-    _hdr("Model Evaluation")
+    _hdr("Evaluation", "How well does it work")
     perf = rd.performance()
-    st.markdown("#### Performance (this run)")
-    ui.kpis([("Processing speed", f"{perf['processing_fps'] or '—'} fps", f"frames tracked per second · "
-                                                                           f"{perf['track_fps']} fps sampling"),
-             ("Processing time", f"{perf['runtime_s'] or '—'} s", "detection + tracking + rules + indexing"),
-             ("Video duration", vtime(perf["video_s"]), f"imgsz {perf['imgsz']}"),
-             ("Runtime per video minute", f"{perf['runtime_per_video_min'] or '—'} s",
-              f"{perf['realtime_factor'] or '—'}× real time"),
-             ("Hardware", "CPU/MPS laptop" if "macOS" in (perf["platform"] or "") else (perf["platform"] or "—")[:20],
-              (perf["platform"] or "")[:40])])
+    speed = (f"Processed {vtime(perf['video_s'])} of video in {perf['runtime_s']:.0f} s on a laptop CPU "
+             f"({perf['realtime_factor']}× real time)." if perf["runtime_s"] and perf["realtime_factor"] else "")
     if not rd.has_annotations:
-        st.info("This video has no ground-truth annotations, so accuracy metrics (precision, recall, IDF1, alert "
-                "F1) are not shown for it. Select the VIRAT_S_000002 demo to see the evaluation.")
+        st.info("Accuracy can only be measured on a video with hand-labelled ground truth. Select the "
+                "VIRAT_S_000002 demo to see it. " + speed)
         return
     m = rd.latest_eval()
     if not m:
         st.warning("Ground truth exists for this video but no evaluation has been run for this run yet "
                    "(python -m evaluation.run_eval --run " + rd.run_id + ").")
         return
-    st.caption(f"Evaluation {m['evaluated_at']} · {m['frames_evaluated']} indexed frames · ground truth: VIRAT "
-               f"annotations ({m['gt_persons']} people, {m['gt_vehicles']} vehicle). IoU ≥ {m['eval_config']['iou_thr']}; "
-               "boxes overlapping VIRAT 'Other/Prop' ignore regions are not counted.")
     mot = pd.DataFrame(m["detection_mot"])
-    st.markdown("#### Detection")
-    det = mot[mot.variant == "raw"][["cls", "gt_dets", "pred_dets", "precision", "recall", "f1"]]
-    st.dataframe(det.rename(columns={"cls": "class", "gt_dets": "GT boxes", "pred_dets": "predicted boxes"}),
-                 hide_index=True, width="stretch")
-    st.markdown("#### Tracking: raw ByteTrack vs confirmed vs confirmed + stitched")
-    trk = mot[["variant", "cls", "idf1", "mota", "idsw", "pred_ids", "gt_ids", "pred_ids_per_gt", "mostly_tracked",
-               "mostly_lost"]].rename(columns={"variant": "tracks", "cls": "class", "idf1": "IDF1", "mota": "MOTA",
-                                               "idsw": "ID switches", "pred_ids": "predicted ids", "gt_ids": "GT ids",
-                                               "pred_ids_per_gt": "ids per GT object (fragmentation)"})
-    st.dataframe(trk, hide_index=True, width="stretch")
     pp = mot[mot.cls == "person"].set_index("variant")
-    if {"raw", "stitched"} <= set(pp.index):
-        ui.kpis([("Person IDF1", f"{pp.loc['raw', 'idf1']:.2f} → {pp.loc['stitched', 'idf1']:.2f}", "raw → stitched"),
-                 ("Person ID switches", f"{int(pp.loc['raw', 'idsw'])} → {int(pp.loc['stitched', 'idsw'])}",
-                  "raw → stitched"),
-                 ("Person identities", f"{int(pp.loc['raw', 'pred_ids'])} → {int(pp.loc['stitched', 'pred_ids'])}",
-                  f"vs {int(pp.loc['raw', 'gt_ids'])} real people"),
-                 ("Person recall", f"{pp.loc['raw', 'recall']:.2f}", "occlusion-limited")])
-    st.markdown("#### Alert engine")
-    rules = pd.DataFrame(m["rules"])
-    if not rules.empty:
-        rules["reference type"] = rules["reference"].map(
-            lambda r: "human-labelled (VIRAT activities)" if "human" in r else "oracle: same rules on GT tracks")
-        show = rules[["rule", "reference type", "system", "alerts", "gt_episodes", "tp", "fp", "fn", "duplicates",
-                      "precision", "recall", "f1", "mean_ttd_s"]]
-        st.dataframe(show.rename(columns={"gt_episodes": "reference episodes", "mean_ttd_s": "mean time-to-detect (s)"}),
-                     hide_index=True, width="stretch")
-        st.caption("Human-labelled reference = VIRAT activity annotations (standing/talking ≥ threshold → loitering). "
-                   "Oracle reference = the same rule engine run on ground-truth tracks: it measures how much "
-                   "perception errors (missed boxes, id switches) change the alerts, not whether the rule itself "
-                   "is right. TTD < 0 means the alert fired before the reference episode reached its threshold.")
-    sw = pd.DataFrame(m.get("loiter_sweep", []))
-    if not sw.empty:
-        st.markdown("#### Loitering threshold sweep (B01 vs human labels)")
-        st.dataframe(sw, hide_index=True, width="stretch")
-    rc = m.get("replay_consistency", {})
-    if rc:
-        st.markdown("#### Replay consistency (alerts per rule)")
-        st.dataframe(pd.DataFrame(rc).T, width="stretch")
-    with st.expander("Methodology and full evaluation report"):
+    vv = mot[(mot.cls == "vehicle") & (mot.variant == "raw")].iloc[0]
+    loiter = _rule_row(m, "B01", "human")
+    near = _rule_row(m, "B03", "oracle")
+    night = _rule_row(m, "B02", "oracle")
+    n_alerts = len(rd_alerts(rd))
+    st.caption(f"Measured against hand-labelled ground truth for this 5-minute clip ({m['gt_persons']} people, "
+               f"{m['gt_vehicles']} vehicle). " + speed)
+
+    # ---- 1. what got better (before -> after, one fix each)
+    h = _eval_history(rd.overview()["video"])
+    if h:
+        ui.section("What improved")
+        cards = [_story("01 · Duplicate alerts", "Alerts raised on this clip", str(h["alerts_total"]["before"]),
+                        str(n_alerts), h["alerts_total"]["fix"]),
+                 _story("02 · One person, many IDs", f"IDs created for {int(pp.loc['raw', 'gt_ids'])} real people",
+                        str(int(pp.loc["raw", "pred_ids"])), str(int(pp.loc["stitched", "pred_ids"])),
+                        f"Fragments that line up in time and place are linked into one person. Identity accuracy "
+                        f"{pp.loc['raw', 'idf1']:.0%} → {pp.loc['stitched', 'idf1']:.0%}.")]
+        if loiter:
+            cards.append(_story("03 · Late loitering alert", "Loitering alert timing",
+                                _late(h["loiter_delay_s"]["before"]), _late(loiter["mean_ttd_s"]),
+                                h["loiter_delay_s"]["fix"]))
+        if near:
+            found = lambda k: "found" if k >= near["gt_episodes"] else ("missed" if k == 0 else f"{k} of {near['gt_episodes']}")
+            cards.append(_story("04 · Missed incident", "Person lingering at the parked car",
+                                found(h["near_vehicle_found"]["before"]), found(near["tp"]),
+                                h["near_vehicle_found"]["fix"]))
+        for col, card in zip(st.columns(len(cards)), cards):
+            col.markdown(card, unsafe_allow_html=True)
+
+    # ---- 2. where it stands now
+    ui.section("Where it stands now")
+    items = []
+    if loiter:
+        items.append(("Loitering", f"{loiter['tp']} of {loiter['gt_episodes']}",
+                      f"found · {loiter['fp']} false alarms · {_late(loiter['mean_ttd_s'])}",
+                      "good" if not loiter["fp"] and not loiter["fn"] else "warn"))
+    if near:
+        items.append(("Lingering at a vehicle", f"{near['tp']} of {near['gt_episodes']}",
+                      f"found · {near['fp']} false alarms · {_late(near['mean_ttd_s'])}",
+                      "good" if not near["fp"] and not near["fn"] else "warn"))
+    if night:
+        items.append(("After-hours presence", f"{night['tp']} of {night['gt_episodes']}",
+                      f"found · but {night['fp']} duplicate alerts", "warn" if night["fp"] else "good"))
+    items.append(("People detected", f"{pp.loc['raw', 'recall']:.0%}",
+                  f"of the time they are visible · {pp.loc['raw', 'precision']:.0%} of detections correct",
+                  "warn" if pp.loc["raw", "recall"] < .8 else "good"))
+    items.append(("Vehicles detected", f"{vv['recall']:.0%}", f"of the time · {vv['precision']:.0%} of detections "
+                                                              "correct", "good" if vv["recall"] >= .9 else "warn"))
+    ui.kpis(items)
+
+    # ---- 3. what is still weak
+    ui.section("Still weak")
+    weak = []
+    if night and night["fp"]:
+        weak.append(f"**After-hours alerts are duplicated** ({night['alerts']} alerts for {night['gt_episodes']} real "
+                    "incidents): when the tracker loses a walking person, the next sighting can open a new alert.")
+    weak.append(f"**People in tight groups are often hidden** behind each other, so they are detected only "
+                f"{pp.loc['raw', 'recall']:.0%} of the time. This is also what splits one person into several IDs.")
+    weak.append("**One labelled clip** (a handful of incidents) is enough to find problems, not to quote stable rates.")
+    for w in weak:
+        st.markdown(f"- {w}")
+
+    # ---- 4. full numbers, folded away
+    with st.expander("Full numbers and method"):
+        st.markdown("**Detection and tracking** (raw tracker → after linking fragments)")
+        det = mot[["variant", "cls", "precision", "recall", "idf1", "idsw", "pred_ids", "gt_ids"]].rename(columns={
+            "variant": "tracks", "cls": "class", "idf1": "identity accuracy (IDF1)", "idsw": "ID switches",
+            "pred_ids": "IDs created", "gt_ids": "real objects"})
+        det["tracks"] = det["tracks"].map({"raw": "raw tracker", "confirmed": "confirmed (≥ 2 s)",
+                                           "stitched": "confirmed + linked"}).fillna(det["tracks"])
+        st.dataframe(det, hide_index=True, width="stretch")
+        rules = pd.DataFrame(m["rules"])
+        if not rules.empty:
+            rules = rules[rules["system"].str.startswith("live") & rules["gt_episodes"].gt(0)]
+            rules = rules.assign(alert=rules["rule"].map(rule_title),
+                                 reference=rules["reference"].map(lambda r: "hand labels" if "human" in r
+                                                                  else "same rules on true tracks"))
+            st.markdown("**Alerts**")
+            st.dataframe(rules[["alert", "reference", "gt_episodes", "alerts", "tp", "fp", "fn", "mean_ttd_s"]].rename(
+                columns={"gt_episodes": "real incidents", "alerts": "alerts raised", "tp": "found", "fp": "extra",
+                         "fn": "missed", "mean_ttd_s": "delay (s)"}), hide_index=True, width="stretch")
         st.markdown("""
-- **Ground truth:** VIRAT DIVA annotations for VIRAT_S_000002 (`types.yml`, `geom.yml`, `activities.yml`): per-frame
-  person/vehicle boxes and human activity labels. Only this video has annotations.
-- **Detection / tracking:** predictions on every indexed frame matched to GT boxes with the Hungarian algorithm at
-  IoU ≥ 0.5 (CLEAR-MOT: MOTA, ID switches; IDF1 from a global id assignment). Three variants: raw ByteTrack ids,
-  confirmed tracks (≥ 5 hits and ≥ 2 s), and confirmed + post-hoc stitched identities.
-- **Alerts:** episode-level matching (±10 s tolerance, overlapping actors/region), one-to-one; extra alerts on an
-  already matched episode count as duplicates; TTD = alert time − reference time at which the threshold was met.
+- **Ground truth:** VIRAT annotations for this clip: a box for every person and vehicle in every frame, plus
+  hand-labelled activities (standing / talking long enough counts as loitering).
+- **Detection:** a prediction counts as correct when it overlaps a labelled box by at least 50% (IoU ≥ 0.5).
+- **Alerts:** an alert is *found* if it matches a real incident within ±10 s; a second alert for the same incident
+  counts as *extra*. Where no hand label exists, the reference is the same rules run on the true (labelled) tracks,
+  which isolates errors caused by detection and tracking.
+- **Delay:** alert time minus the moment the incident met its threshold (negative = slightly early).
 """)
         if m.get("_report"):
-            st.markdown(m["_report"])
+            st.download_button("Download full evaluation report (markdown)", m["_report"], "evaluation_report.md")
 
 
 # =====================================================================================================  UPLOAD
 def upload():
     c = _ctx()
     jm, lim = c["jm"], c["cfg"]["upload"]
-    st.markdown("### Analyse your own video")
-    ui.banner("UPLOAD MODE", "your video is processed offline in a background job; results open in the same dashboard")
-    st.caption(f"Limits: MP4 only · ≤ {lim['max_mb']} MB · ≤ {lim['max_seconds']} s · ≤ {lim['max_width']}×"
-               f"{lim['max_height']} · one analysis at a time · uploads deleted after {lim['retention_hours']} h. "
-               "A fixed, CCTV-like camera works best (the pipeline assumes a stationary docked drone).")
+    ui.page_title("Analyse your own video", "Upload")
+    ui.banner("UPLOAD MODE", "processed in the background", "results open in this dashboard")
+    st.caption(f"MP4 · up to {lim['max_mb']} MB, {lim['max_seconds']} s, {lim['max_width']}×{lim['max_height']} · one "
+               f"analysis at a time · deleted after {lim['retention_hours']} h. Works best with a fixed, CCTV-like "
+               "camera.")
     from pipeline.telemetry_sim import TELEMETRY_OPTIONAL, TELEMETRY_REQUIRED
     with st.form("upload", clear_on_submit=False, border=True):
         v = st.file_uploader("Video (MP4)", type=["mp4"], key="up_v")
@@ -572,10 +618,10 @@ def upload():
                              help="Columns: " + ", ".join(TELEMETRY_REQUIRED) + " (required), "
                                   + ", ".join(TELEMETRY_OPTIONAL) + " (optional). ts = seconds from video start.")
         st.markdown(f"<div class='muted'>Telemetry CSV fields: <b>{', '.join(TELEMETRY_REQUIRED)}</b> required, "
-                    f"<b>{', '.join(TELEMETRY_OPTIONAL)}</b> optional; status is derived from the T01/T02 thresholds. "
-                    "Without a CSV the seeded telemetry simulator is used and labelled SIMULATED.</div>",
+                    f"<b>{', '.join(TELEMETRY_OPTIONAL)}</b> optional; status comes from the battery and signal "
+                    "thresholds. Without a CSV, simulated telemetry is used and labelled as such.</div>",
                     unsafe_allow_html=True)
-        go = st.form_submit_button("Validate and analyse", type="primary")
+        go = st.form_submit_button("Validate and analyse", type="primary", icon=":material/upload:")
     if go:
         if v is None:
             st.error("Choose an MP4 file first.")

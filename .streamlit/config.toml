@@ -1,10 +1,30 @@
+# NOTE: light "intelligence console" theme: white surfaces, GitHub-style greys and borders, olive-drab accent,
+# monospace for timestamps/labels. Colours here drive Streamlit widgets; dashboard/ui.py styles the custom HTML.
 [theme]
-base = "dark"
-primaryColor = "#4FA3FF"
-backgroundColor = "#0B0F14"
-secondaryBackgroundColor = "#131A23"
-textColor = "#D5DCE4"
-font = "sans serif"
+base = "light"
+primaryColor = "#4B5B2A"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F8FA"
+textColor = "#1F2328"
+borderColor = "#D0D7DE"
+dataframeBorderColor = "#D8DEE4"
+dataframeHeaderBackgroundColor = "#F6F8FA"
+showWidgetBorder = true
+linkColor = "#0B5CAD"
+font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
+codeFont = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+baseRadius = "small"
+redColor = "#CF222E"
+orangeColor = "#BC4C00"
+yellowColor = "#9A6700"
+greenColor = "#1A7F37"
+blueColor = "#0969DA"
+
+[theme.sidebar]
+backgroundColor = "#F6F8FA"
+secondaryBackgroundColor = "#FFFFFF"
+borderColor = "#D0D7DE"
 
 [server]
 maxUploadSize = 30          # MB; the app enforces the real (configurable) 25 MB limit itself
